@@ -72,6 +72,15 @@ def text_problem(text: str, terms, lang: str) -> str | None:
     return None
 
 
+def paid(outcome) -> bool:
+    """Whether the call was billed, so it uses one of the month's attempts (owner, final review I3): it reached the
+    model (flow.call_reached), or it was refused (a refusal is billed even before any text, re-review N1), or the
+    provider reported tokens for it."""
+    result = getattr(outcome, "result", None)
+    return (call_reached(outcome) or getattr(outcome, "reason", None) == "refusal"
+            or bool(result and (result.tokens_in or result.tokens_out)))
+
+
 def release(ctx, job: SummaryJob, give_back: bool = False) -> bool:
     """Frees the generation's own claim; `give_back`: the attempt was not paid (it never reached the model, or the
     text could not be saved), so it does not count. True when the month has no attempts left."""
@@ -136,7 +145,7 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
             log.warning("summary length out of range: %s words", check.word_count(text))
         elif reason is None and not check.length_ok(rewritten or text, check.SUMMARY_WORDS):
             log.info("summary length outside the asked range: %s words", check.word_count(rewritten or text))
-        give_back = outcome is not None and not call_reached(outcome)
+        give_back = outcome is not None and not paid(outcome)
         if outcome is not None:  # its own transaction: the paid call is counted whatever happens to the text (M-a)
             try:
                 with ctx.db.connect() as conn:

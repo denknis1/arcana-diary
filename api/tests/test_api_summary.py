@@ -371,6 +371,15 @@ def test_an_unpaid_failure_gives_the_attempt_back(api):
     assert summary_row(api)["attempts"] == 1
 
 
+def test_a_refusal_before_any_text_is_paid_and_counts(api):
+    """Re-review N1: a refusal is billed (its tokens are in the result), so it uses an attempt even with no text."""
+    october(api)
+    api.reader.replies = [FakeReply(chunks=[], refuse=True) for _ in range(3)]
+    ends = [events_of(write(api))[-2][1] for _ in range(3)]
+    assert ends[-1].get("used_up") is True
+    assert summary_row(api)["attempts"] == 3
+
+
 def test_three_paid_failures_use_the_month_up_and_say_so(api):
     october(api)
     text = canned_summary()
