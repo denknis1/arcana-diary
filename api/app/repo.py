@@ -355,7 +355,8 @@ def claim_summary(conn, user_id, month, lang: str, now, max_attempts: int) -> bo
     """Stage 8.2 §3.3: one generation of a month's summary at a time, and at most `max_attempts` per month. The
     first claim makes the row; a later one takes it only while it has no text, nobody is writing (or the claim is
     older than STREAM_CLAIM_STALE: a crashed process) and attempts are left. Two parallel claims meet on the
-    primary key: the second waits for the first and then finds the row taken. False — not claimed."""
+    primary key: the second waits for the first and then finds the row taken. False — not claimed. A claim is
+    its `now` (the row's started_at): only the generation that made it may release it (release_summary)."""
     row = conn.execute(
         "INSERT INTO month_summaries (user_id, month, lang, attempts, started_at) VALUES (%s, %s, %s, 1, %s)"
         " ON CONFLICT (user_id, month) DO UPDATE SET lang = EXCLUDED.lang, started_at = EXCLUDED.started_at,"
@@ -373,10 +374,11 @@ def save_summary(conn, user_id, month, text: str, model: str, prompt_version: st
                         (text, model, prompt_version, now, user_id, month)).fetchone() is not None
 
 
-def release_summary(conn, user_id, month) -> None:
-    """A failed generation frees the month at once: it does not use the month's summary (spec §3.3)."""
-    conn.execute("UPDATE month_summaries SET started_at = NULL WHERE user_id = %s AND month = %s AND text IS NULL",
-                 (user_id, month))
+def release_summary(conn, user_id, month, claim) -> None:
+    """A failed generation frees the month at once: it does not use the month's summary (spec §3.3). Only its own
+    claim: if a stale claim was taken over by a second generation, the first one's late failure leaves it alone."""
+    conn.execute("UPDATE month_summaries SET started_at = NULL WHERE user_id = %s AND month = %s AND text IS NULL"
+                 " AND started_at = %s", (user_id, month, claim))
 
 
 def count_guard_event(conn, day, lang: str, group: str, source: str) -> None:

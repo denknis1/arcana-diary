@@ -113,10 +113,11 @@ def write_summary(request: Request, lang: Literal["en", "es"], month: str = Quer
     with ctx.db.connect() as conn:
         account_repo.lock_account(conn, who.user.id)  # takes turns with delete_account
         account_repo.refuse_deleted(conn, who.user.id)
-        claimed = repo.claim_summary(conn, who.user.id, first, lang, ctx.clock(), SUMMARY_ATTEMPTS)
+        claim = ctx.clock()  # the claim's started_at: the generation releases only this one
+        claimed = repo.claim_summary(conn, who.user.id, first, lang, claim, SUMMARY_ATTEMPTS)
         row = None if claimed else repo.get_summary(conn, who.user.id, first)
     if not claimed:  # a parallel request (another tab) got there first
         if row is not None and row["text"] is not None:
             return stream_response(summary.replay_summary(row, first))
         return respond(409, {"reason": "writing"})
-    return stream_response(summary.stream_summary(ctx, summary.SummaryJob(who.user.id, first, lang, messages)))
+    return stream_response(summary.stream_summary(ctx, summary.SummaryJob(who.user.id, first, lang, messages, claim)))

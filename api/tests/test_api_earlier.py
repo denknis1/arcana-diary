@@ -101,3 +101,17 @@ def test_a_database_failure_after_the_reading_gives_no_block_not_an_error(api, m
 
     monkeypatch.setattr(flow, "earlier_readings", broken)
     assert flow.load_earlier(api.ctx, reading) == []
+
+
+def test_any_failure_in_the_block_gives_no_block_not_a_500(api, caplog):
+    """Review M3: a card id unknown to the deck in an earlier reading (a real path, not a replaced function) must not
+    turn the reading just made into a 500; the log names the error type, never the question."""
+    past(api, 100, topic="love")
+    with api.db.connect() as conn:
+        conn.execute("UPDATE readings SET cards = '[{\"card_id\": \"no-such-card\", \"position\": \"past\","
+                     " \"reversed\": false}]'::jsonb WHERE question = 'Question 100?'")
+    with caplog.at_level("WARNING"):
+        body = create(api, headers=bearer(ANA))
+    assert body["earlier"] == []
+    assert "KeyError" in caplog.text and "Question 100" not in caplog.text and "How can I open up" not in caplog.text
+

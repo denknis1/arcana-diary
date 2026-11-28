@@ -192,3 +192,24 @@ def test_why_a_summary_is_not_kept():
         ("Half", Failed("timeout", True, 5, 9)), (canned_summary(), cut), ("", done), ("x" * 4001, done),
         ("[[step]] Walk.", done), ("You will definitely meet someone.", done))] == [
         "timeout", "cut", "empty", "long", "markers", "banned"]
+
+
+def test_a_stale_generation_releases_only_its_own_claim(api):
+    """Review M1: a claim older than 180 s is taken over by a second generation; the first one failing late must
+    not free the second one's claim (a third paid call would run beside it)."""
+    october(api)
+    with api.db.connect() as conn:
+        first_claim = api.clock()
+        assert repo.claim_summary(conn, ANA, OCTOBER, "en", first_claim, 3)
+    api.clock.advance(minutes=4)
+    with api.db.connect() as conn:
+        second_claim = api.clock()
+        assert repo.claim_summary(conn, ANA, OCTOBER, "en", second_claim, 3)
+    assert second_claim != first_claim
+    stale = summary.SummaryJob(ANA, OCTOBER, "en", [], first_claim)
+    summary.release(api.ctx, stale)  # the first generation fails now
+    assert summary_row(api)["started_at"] == second_claim  # still claimed by the second
+    assert write(api).json() == {"reason": "writing"}  # no third generation
+    summary.release(api.ctx, summary.SummaryJob(ANA, OCTOBER, "en", [], second_claim))
+    assert summary_row(api)["started_at"] is None
+

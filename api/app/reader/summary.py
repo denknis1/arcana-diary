@@ -38,6 +38,7 @@ class SummaryJob:
     first: date
     lang: str
     messages: list[dict]
+    claim: object  # the started_at that repo.claim_summary returned: the generation releases only its own claim
 
 
 def failure(text: str, outcome, terms, lang: str) -> str | None:
@@ -61,7 +62,7 @@ def failure(text: str, outcome, terms, lang: str) -> str | None:
 def release(ctx, job: SummaryJob) -> None:
     try:
         with ctx.db.connect() as conn:
-            repo.release_summary(conn, job.user_id, job.first)
+            repo.release_summary(conn, job.user_id, job.first, job.claim)
     except DatabaseUnavailable:  # the claim frees itself after STREAM_CLAIM_STALE
         log.warning("summary claim not released: the database is unavailable")
 

@@ -173,6 +173,9 @@ def load_earlier(ctx, reading: dict) -> list[dict]:
     except DatabaseUnavailable as exc:
         log.warning("earlier readings not loaded: %s", exc)
         return []
+    except Exception as exc:  # e.g. a card id missing from the deck: never a 500 for a reading already made
+        log.warning("earlier readings not loaded: %s", type(exc).__name__)  # the type only: no question, no note
+        return []
 
 
 def followup_text(followup: dict) -> str | None:

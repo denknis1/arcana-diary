@@ -144,7 +144,7 @@ def test_a_month_summary_is_claimed_once_and_a_failure_keeps_the_month_open(db):
     with db.connect() as conn:
         assert repo.claim_summary(conn, ANA, month, "en", T0, 3) is True
         assert repo.claim_summary(conn, ANA, month, "en", T0 + timedelta(seconds=10), 3) is False  # being written
-        repo.release_summary(conn, ANA, month)  # the model failed: not used
+        repo.release_summary(conn, ANA, month, T0)  # the model failed: not used
         assert repo.claim_summary(conn, ANA, month, "es", T0 + timedelta(seconds=20), 3) is True
         assert repo.save_summary(conn, ANA, month, "My month.", "fake", "summary.es.v1", T0) is True
         assert repo.save_summary(conn, ANA, month, "Again.", "fake", "summary.es.v1", T0) is False
@@ -158,9 +158,9 @@ def test_a_stale_claim_is_free_again_and_attempts_are_bounded(db):
     with db.connect() as conn:
         assert repo.claim_summary(conn, ANA, month, "en", T0, 3)
         assert repo.claim_summary(conn, ANA, month, "en", T0 + timedelta(minutes=4), 3)  # a crashed generation
-        repo.release_summary(conn, ANA, month)
+        repo.release_summary(conn, ANA, month, T0 + timedelta(minutes=4))
         assert repo.claim_summary(conn, ANA, month, "en", T0 + timedelta(minutes=5), 3)
-        repo.release_summary(conn, ANA, month)
+        repo.release_summary(conn, ANA, month, T0 + timedelta(minutes=5))
         assert repo.claim_summary(conn, ANA, month, "en", T0 + timedelta(minutes=6), 3) is False  # three were used
         assert repo.get_summary(conn, ANA, month)["attempts"] == 3
 
