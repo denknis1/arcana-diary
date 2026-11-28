@@ -87,6 +87,36 @@ function idleWatchdog(idleMs: number): { signal: AbortSignal; touch: () => void;
   return { signal: controller.signal, touch, stop: () => clearTimeout(timer) };
 }
 
+/** A GET or POST answered with a stream (spec 4.4a §4): the events as they come, then how the body ended. A JSON
+ * answer instead (a refusal) is { type: 'error' } with its body. Silence for `idleMs` breaks the request. Stage 8.2:
+ * the month summary uses it as the reading does. */
+export async function streamEvents(fetchFn: FetchFn, idleMs: number, path: string, init: RequestInit,
+  onEvent: (event: SseEvent) => void): Promise<StreamEnd> {
+  const watch = idleWatchdog(idleMs);
+  try {
+    let response: Response;
+    try {
+      response = await fetchFn(path, {
+        ...init, headers: { ...(init.headers ?? {}), accept: 'text/event-stream' }, signal: watch.signal,
+      });
+    } catch {
+      return { type: 'broken' };
+    }
+    if (!isStream(response)) {
+      const body = await jsonBody(response);
+      return { type: 'error', error: classifyError(response.ok ? 500 : response.status, body), body };
+    }
+    try {
+      await readSse(response.body!, onEvent, watch.touch);
+      return { type: 'ended' };
+    } catch {
+      return { type: 'broken' };
+    }
+  } finally {
+    watch.stop();
+  }
+}
+
 /** One JSON request: the answer, its status and, for a refusal, what it means for the screen. */
 export async function callJson<T>(fetchFn: FetchFn, path: string, init?: RequestInit, timeoutMs?: number): Promise<ApiResult<T>> {
   let response: Response;
@@ -111,31 +141,8 @@ export function createApi(fetchFn: FetchFn, options: ApiOptions = {}): Api {
   const createTimeoutMs = options.createTimeoutMs ?? CREATE_TIMEOUT_MS;
   const call = <T>(path: string, init?: RequestInit, timeoutMs?: number) => callJson<T>(fetchFn, path, init, timeoutMs);
 
-  async function stream(path: string, init: RequestInit, onEvent: (event: SseEvent) => void): Promise<StreamEnd> {
-    const watch = idleWatchdog(idleMs);
-    try {
-      let response: Response;
-      try {
-        response = await fetchFn(path, {
-          ...init, headers: { ...(init.headers ?? {}), accept: 'text/event-stream' }, signal: watch.signal,
-        });
-      } catch {
-        return { type: 'broken' };
-      }
-      if (!isStream(response)) {
-        const body = await jsonBody(response);
-        return { type: 'error', error: classifyError(response.ok ? 500 : response.status, body), body };
-      }
-      try {
-        await readSse(response.body!, onEvent, watch.touch);
-        return { type: 'ended' };
-      } catch {
-        return { type: 'broken' };
-      }
-    } finally {
-      watch.stop();
-    }
-  }
+  const stream = (path: string, init: RequestInit, onEvent: (event: SseEvent) => void) =>
+    streamEvents(fetchFn, idleMs, path, init, onEvent);
 
   return {
     async createReading(body) {

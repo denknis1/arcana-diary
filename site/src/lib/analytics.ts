@@ -5,14 +5,16 @@ import type { Lang, Tool } from './types';
 
 export type EventName = 'tool_view' | 'draw_click' | 'night_open' | 'cards_revealed' | 'reading_shown'
   | 'more_about_cards' | 'plus_view' | 'save_click' | 'signup_done' | 'outcome_answered' | 'remind_click'
-  | 'daily_felt' | 'daily_calendar_view' | 'push_enabled' | 'push_click';
+  | 'daily_felt' | 'daily_calendar_view' | 'push_enabled' | 'push_click' | 'insights_view' | 'summary_create'
+  | 'earlier_open' | 'earlier_signin_click';
 
 /** The events of docs/design/analytics-events.md that carry no tool. Stage 8.1: daily_felt carries only where the
- * mark was set (never the mark or the note), daily_calendar_view only whether the person was signed in. */
+ * mark was set (never the mark or the note), daily_calendar_view only whether the person was signed in. Stage 8.2:
+ * insights_view carries whether the person was signed in, summary_create nothing (never the text or the month). */
 export type NoToolEvent = 'plus_view' | 'signup_done' | 'outcome_answered' | 'daily_felt' | 'daily_calendar_view'
-  | 'push_click';
+  | 'push_click' | 'insights_view' | 'summary_create';
 export const NO_TOOL: ReadonlySet<EventName> = new Set<NoToolEvent>(['plus_view', 'signup_done', 'outcome_answered',
-  'daily_felt', 'daily_calendar_view', 'push_click']);
+  'daily_felt', 'daily_calendar_view', 'push_click', 'insights_view', 'summary_create']);
 
 /** The events that come only from the Card of the Day: "Remind me tomorrow" and "Remind me each morning". */
 type DailyOnly = 'remind_click' | 'push_enabled';

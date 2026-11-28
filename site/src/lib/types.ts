@@ -33,6 +33,15 @@ export interface Verdict {
   label: string;
 }
 
+/** Stage 8.2 §2: one of the owner's earlier readings on the same topic, for "Earlier on this topic". */
+export interface EarlierReading {
+  id: string;
+  created_at: string;
+  kind: Kind;
+  cards: DrawnCard[];
+  outcome: 'yes' | 'partly' | 'no' | null;
+}
+
 /** 201 of POST /api/readings. */
 export interface ReadingCreated {
   id: string;
@@ -42,6 +51,8 @@ export interface ReadingCreated {
   verdict: Verdict | null;
   soft_line: string | null;
   remaining: number;
+  /** Stage 8.2 §2: up to 3, newest first; [] for a guest or a reading without a topic (absent from an older API). */
+  earlier?: EarlierReading[];
 }
 
 export interface HelpLine {
