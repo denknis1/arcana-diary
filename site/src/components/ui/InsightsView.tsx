@@ -80,6 +80,19 @@ export function InsightsView({ lang, api, diary, tz, onSignedOut, summary }: Pro
 
   useEffect(() => { void fetchMonth(undefined); }, []);
 
+  // After a mark its row is gone: focus goes to the row that took its place, else to the list's heading, else the
+  // section's (keyboard and screen-reader users are not left on <body>).
+  const focusAt = useRef<number | null>(null);
+  useEffect(() => {
+    const index = focusAt.current;
+    if (index === null || !data) return;
+    focusAt.current = null;
+    const rows = document.querySelectorAll<HTMLElement>('.insights__waiting li');
+    const target = rows[index]?.querySelector<HTMLElement>('button')
+      ?? document.getElementById(rows.length > 0 ? 'ins-waiting' : 'ins-outcomes');
+    target?.focus();
+  }, [data]);
+
   if (!data) {
     if (load === 'loading') return <section class="insights" aria-busy="true" />;
     return (
@@ -103,6 +116,8 @@ export function InsightsView({ lang, api, diary, tz, onSignedOut, summary }: Pro
     }
     // the diary's own event for a first mark (docs/design/analytics-events.md): only when and what, never the reading
     sendEvent(analyticsEvent('outcome_answered', null, lang, { after_days: afterDays(item.created_at, new Date()), answer: outcome }));
+    focusAt.current = data.waiting.findIndex((row) => row.id === item.id);
+    setData({ ...data, waiting: data.waiting.filter((row) => row.id !== item.id) }); // gone even if the reload fails
     void fetchMonth(data.month); // the line, the bar and the list as the API counts them now
   };
 
@@ -118,7 +133,7 @@ export function InsightsView({ lang, api, diary, tz, onSignedOut, summary }: Pro
   return (
     <div class={load === 'loading' ? 'insights insights--loading' : 'insights'} aria-busy={load === 'loading'}>
       <section class="insights__part" aria-labelledby="ins-outcomes">
-        <h2 id="ins-outcomes" class="h2">{d.entryOutcomeQuestion}</h2>
+        <h2 id="ins-outcomes" class="h2" tabIndex={-1}>{d.entryOutcomeQuestion}</h2>
         {outcomes.marked > 0 ? (
           <>
             <p>{outcomeLine(outcomes, lang)}</p>
@@ -137,7 +152,7 @@ export function InsightsView({ lang, api, diary, tz, onSignedOut, summary }: Pro
         ) : null}
         {data.waiting.length > 0 ? (
           <>
-            <h3 id="ins-waiting">{d.insightsWaiting}</h3>
+            <h3 id="ins-waiting" tabIndex={-1}>{d.insightsWaiting}</h3>
             <ul class="insights__waiting">
               {data.waiting.map((item) => (
                 <li key={item.id}>

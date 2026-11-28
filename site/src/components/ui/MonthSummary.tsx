@@ -4,7 +4,7 @@
 // same kind of soft line, "This reads your cards, not your future." A written summary is shown again and never
 // rewritten. A summary the API did not keep clears what was shown and says it did not work this time (the month
 // stays open). A broken stream asks the API again: the summary may still have been written. Everything is text.
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { fill, t } from '../../i18n';
 import { analyticsEvent, sendEvent } from '../../lib/analytics';
 import { formatDay } from '../../lib/daily';
@@ -32,13 +32,22 @@ export function MonthSummary({ lang, api, insights, tz, reload, onSignedOut }: P
   const [summary, setSummary] = useState<SummaryText | null>(null); // a summary being written on this screen
   const { state, opens_on: opensOn, text } = insights.summary;
 
+  const pending = useRef<AbortController | null>(null); // the stream in flight: one at a time, ended on leaving
+  useEffect(() => () => pending.current?.abort(), []);
+
   const write = async () => {
+    if (pending.current) return; // a second press while the first is being written
+    const controller = new AbortController();
+    pending.current = controller;
     let current = NEW_SUMMARY;
     setSummary(current);
     const end = await api.writeSummary(lang, insights.month, tz, (event) => {
+      if (controller.signal.aborted) return;
       current = applySummaryEvent(current, event);
       setSummary(current);
-    });
+    }, controller.signal);
+    if (controller.signal.aborted) return; // left meanwhile: nothing of this month is drawn or reloaded any more
+    pending.current = null;
     if (end.type === 'error') {
       const reason = reasonOf(end.body);
       if (reason === 'sign_in' && onSignedOut) return onSignedOut(); // 401: the session went
@@ -62,7 +71,7 @@ export function MonthSummary({ lang, api, insights, tz, reload, onSignedOut }: P
       {shown && shown.status !== 'failed' ? (
         <>
           <p class="answer__soft">{d.summarySoft}</p>
-          <div class="summary__text" aria-live="polite" aria-busy={shown.status === 'streaming'}><Text text={shown.text} /></div>
+          <div class="summary__text" aria-busy={shown.status === 'streaming'}><Text text={shown.text} /></div>
           {shown.status === 'streaming' ? <p class="visually-hidden" role="status">{d.summaryStreaming}</p> : null}
         </>
       ) : null}

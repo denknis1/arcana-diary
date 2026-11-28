@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountApi } from '../../lib/accountApi';
 import { sendEvent } from '../../lib/analytics';
 import { createInsightsApi } from '../../lib/insights';
@@ -11,13 +11,20 @@ vi.mock('../../lib/analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/analytics')>()), sendEvent: vi.fn(),
 }));
 
+// A fixed clock: `after_days` and the dates do not depend on the day the tests run (Date only; timers stay real).
+const NOW = new Date('2026-11-09T12:00:00Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.mocked(sendEvent).mockClear();
 });
 
 const WAITING = {
-  id: '7c8d0000-0000-4000-8000-000000000001', created_at: new Date(2026, 10, 2, 12).toISOString(), lang: 'en',
+  id: '7c8d0000-0000-4000-8000-000000000001', created_at: '2026-11-02T12:00:00Z', lang: 'en',
   kind: 'three', topic: 'love', question: 'How can I <b>open</b> up?', headline: 'Soft.', answer_shown: 'model',
   cards: [], outcome: null, has_note: false, followups: 0,
 };
@@ -86,7 +93,7 @@ describe('the Insights tab (stage 8.2 §3)', () => {
     expect(byText(root, '3 of 11 cards came reversed')).toBeTruthy();
   });
 
-  it('moves to the previous month and no further; an older month is locked', async () => {
+  it('moves to the previous month and no further', async () => {
     const { api, diary, served } = setup({
       'GET /api/insights': () => jsonResponse(200, insights()),
       'GET /api/insights?lang=en&month=2026-10': () => jsonResponse(200, insights({ month: '2026-10', cards: { readings: 0,
@@ -120,5 +127,100 @@ describe('the Insights tab (stage 8.2 §3)', () => {
     const down = setup({ 'GET /api/insights': () => jsonResponse(503, { reason: 'db' }) });
     const { root } = await mount(<InsightsView lang="es" api={down.api} diary={down.diary} />);
     await waitFor(() => byText(root, 'Intentar de nuevo', 'button'));
+  });
+
+  const SECOND = { ...WAITING, id: '7c8d0000-0000-4000-8000-000000000002', question: 'Second?' };
+  const PATCH_1 = `PATCH /api/diary/${WAITING.id}`;
+
+  it('a failed mark keeps the item and says the existing error; nothing is counted or reloaded', async () => {
+    const { api, diary, served } = setup({
+      'GET /api/insights': () => jsonResponse(200, insights()),
+      [PATCH_1]: () => jsonResponse(500, { reason: 'db' }),
+    });
+    const { root } = await mount(<InsightsView lang="en" api={api} diary={diary} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    await click(byText(root.querySelector('.insights__waiting')!, 'No', 'button'));
+    await waitFor(() => root.querySelector('[role="alert"]'));
+    expect(root.querySelector('[role="alert"]')!.textContent).toBeTruthy();
+    expect(root.querySelectorAll('.insights__waiting li')).toHaveLength(1);
+    expect(served.calls.filter((c) => c.url.startsWith('/api/insights'))).toHaveLength(1);
+    expect(vi.mocked(sendEvent).mock.calls.map(([e]) => e.name)).not.toContain('outcome_answered');
+  });
+
+  it('a mark while the session is gone asks to sign in again', async () => {
+    const onSignedOut = vi.fn();
+    const { api, diary } = setup({
+      'GET /api/insights': () => jsonResponse(200, insights()),
+      [PATCH_1]: () => jsonResponse(401, { reason: 'sign_in' }),
+    });
+    const { root } = await mount(<InsightsView lang="en" api={api} diary={diary} onSignedOut={onSignedOut} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    await click(byText(root.querySelector('.insights__waiting')!, 'Partly', 'button'));
+    await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1));
+    expect(root.querySelectorAll('.insights__waiting li')).toHaveLength(1);
+  });
+
+  it('a second press while a mark is being saved is ignored', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const served = routeFetch({
+      'GET /api/insights': () => jsonResponse(200, insights({ waiting: [WAITING, SECOND] })),
+      [PATCH_1]: () => jsonResponse(200, { id: WAITING.id, outcome: 'yes', note: null }),
+      [`PATCH /api/diary/${SECOND.id}`]: () => jsonResponse(200, { id: SECOND.id, outcome: 'yes', note: null }),
+    });
+    const slow: typeof served.fetch = async (url, init) => {
+      if (init?.method === 'PATCH') await gate;
+      return served.fetch(url, init);
+    };
+    const { root } = await mount(<InsightsView lang="en" api={createInsightsApi(served.fetch)} diary={createAccountApi(slow)} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    const buttons = root.querySelectorAll<HTMLElement>('.insights__waiting button');
+    await click(buttons[0]);
+    await click(buttons[3]); // the second row's first button
+    release();
+    await waitFor(() => expect(vi.mocked(sendEvent).mock.calls.filter(([e]) => e.name === 'outcome_answered')).toHaveLength(1));
+    expect(served.calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+  });
+
+  it('after a mark the row is gone at once, even when the reload fails, and focus moves to the next row', async () => {
+    let marked = false;
+    const { api, diary } = setup({
+      'GET /api/insights': () => (marked ? jsonResponse(503, { reason: 'db' }) : jsonResponse(200, insights({ waiting: [WAITING, SECOND] }))),
+      [PATCH_1]: () => { marked = true; return jsonResponse(200, { id: WAITING.id, outcome: 'yes', note: null }); },
+    });
+    const { root } = await mount(<InsightsView lang="en" api={api} diary={diary} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    await click(root.querySelector<HTMLElement>('.insights__waiting button')!);
+    await waitFor(() => root.querySelector('[role="alert"]'));
+    const rows = root.querySelectorAll('.insights__waiting li');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Second?');
+    expect(document.activeElement).toBe(rows[0].querySelector('button'));
+  });
+
+  it('the last row marked: focus goes to the section heading', async () => {
+    let marked = false;
+    const { api, diary } = setup({
+      'GET /api/insights': () => jsonResponse(200, marked ? insights({ waiting: [] }) : insights()),
+      [PATCH_1]: () => { marked = true; return jsonResponse(200, { id: WAITING.id, outcome: 'yes', note: null }); },
+    });
+    const { root } = await mount(<InsightsView lang="en" api={api} diary={diary} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    await click(root.querySelector<HTMLElement>('.insights__waiting button')!);
+    await waitFor(() => expect(queryText(root, 'Waiting for your mark')).toBeNull());
+    expect(document.activeElement).toBe(root.querySelector('#ins-outcomes'));
+  });
+
+  it('after_days does not depend on the real date', async () => {
+    vi.setSystemTime(new Date('2026-12-30T12:00:00Z')); // 58 days after the reading
+    const { api, diary } = setup({
+      'GET /api/insights': () => jsonResponse(200, insights()),
+      [PATCH_1]: () => jsonResponse(200, { id: WAITING.id, outcome: 'yes', note: null }),
+    });
+    const { root } = await mount(<InsightsView lang="en" api={api} diary={diary} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    await click(byText(root.querySelector('.insights__waiting')!, 'Partly', 'button'));
+    await waitFor(() => expect(vi.mocked(sendEvent)).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'outcome_answered', params: { after_days: 30, answer: 'partly' } })));
   });
 });

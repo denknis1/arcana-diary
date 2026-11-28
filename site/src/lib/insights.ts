@@ -55,14 +55,15 @@ export interface Insights {
 export interface InsightsApi {
   insights(lang: Lang, month: string | undefined, tz: string | undefined): Promise<ApiResult<Insights>>;
   /** The month's summary as a stream; a refusal (409 state, 503, 401…) ends as { type: 'error' } with its body. */
-  writeSummary(lang: Lang, month: string, tz: string | undefined, onEvent: (event: SseEvent) => void): Promise<StreamEnd>;
+  writeSummary(lang: Lang, month: string, tz: string | undefined, onEvent: (event: SseEvent) => void,
+    signal?: AbortSignal): Promise<StreamEnd>;
 }
 
 export function createInsightsApi(fetchFn: FetchFn, idleMs = STREAM_IDLE_MS): InsightsApi {
   return {
     insights: (lang, month, tz) => callJson(fetchFn, withQuery('/api/insights', { lang, month, tz })),
-    writeSummary: (lang, month, tz, onEvent) =>
-      streamEvents(fetchFn, idleMs, withQuery('/api/insights/summary', { lang, month, tz }), { method: 'POST' }, onEvent),
+    writeSummary: (lang, month, tz, onEvent, signal) =>
+      streamEvents(fetchFn, idleMs, withQuery('/api/insights/summary', { lang, month, tz }), { method: 'POST', signal }, onEvent),
   };
 }
 
@@ -98,7 +99,7 @@ export const SUIT_KEYS: Record<Suit, DictKey> = {
 
 /** The summary as the screen shows it while it streams and after (stage 8.2 §3.3). */
 export interface SummaryText {
-  status: 'streaming' | 'saved' | 'failed' | 'lost';
+  status: 'streaming' | 'saved' | 'failed';
   text: string;
   replay: boolean;
 }

@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendEvent } from '../../lib/analytics';
 import { createInsightsApi, type Insights } from '../../lib/insights';
 import { byText, cleanup, click, mount, queryText, waitFor } from '../../lib/testing/dom';
-import { brokenSseResponse, jsonResponse, routeFetch, sseResponse, sseText } from '../../lib/testing/fakes';
+import { brokenSseResponse, fakeFetch, jsonResponse, routeFetch, sseResponse, sseText, stalledSseResponse } from '../../lib/testing/fakes';
 import { MonthSummary } from './MonthSummary';
+import { InsightsView } from './InsightsView';
+import { createAccountApi } from '../../lib/accountApi';
 
 vi.mock('../../lib/analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/analytics')>()), sendEvent: vi.fn(),
@@ -118,5 +120,83 @@ describe('the month in a few lines (stage 8.2 §3.3)', () => {
       expect(queryText(root, 'Write my month in a few lines', 'button')).toBeNull();
       unmount();
     }
+  });
+
+  it('a refusal that says the month is used up or locked reloads it (409), and a 401 asks to sign in again', async () => {
+    for (const reason of ['used_up', 'locked']) {
+      const { reload, mounted } = setup(() => jsonResponse(409, { reason }));
+      const { root } = await mounted;
+      await click(byText(root, 'Write my month in a few lines', 'button'));
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      cleanup();
+    }
+    const onSignedOut = vi.fn();
+    const served = routeFetch({ [POST]: () => jsonResponse(401, { reason: 'sign_in' }) });
+    const reload = vi.fn();
+    const { root } = await mount(<MonthSummary lang="en" api={createInsightsApi(served.fetch)} insights={data({})} reload={reload}
+      onSignedOut={onSignedOut} />);
+    await click(byText(root, 'Write my month in a few lines', 'button'));
+    await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(1));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('one POST for a double press', async () => {
+    const served = fakeFetch(stalledSseResponse(sseText([['meta', {}]])), stalledSseResponse());
+    const { root } = await mount(<MonthSummary lang="en" api={createInsightsApi(served.fetch)} insights={data({})} reload={vi.fn()} />);
+    const button = byText(root, 'Write my month in a few lines', 'button');
+    await click(button);
+    await click(button);
+    expect(served.calls).toHaveLength(1);
+  });
+
+  it('leaving aborts the stream and nothing of the old month is reloaded', async () => {
+    const served = fakeFetch(stalledSseResponse(sseText([['meta', {}], ['text', { text: 'Half' }]])));
+    const reload = vi.fn();
+    const { root, unmount } = await mount(<MonthSummary lang="en" api={createInsightsApi(served.fetch)} insights={data({})} reload={reload} />);
+    await click(byText(root, 'Write my month in a few lines', 'button'));
+    await waitFor(() => byText(root, 'Half'));
+    expect(served.signals[0]!.aborted).toBe(false);
+    unmount();
+    expect(served.signals[0]!.aborted).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('moving to another month aborts the stream of the first and does not bring it back', async () => {
+    const signals: Array<AbortSignal | undefined> = [];
+    const insights = routeFetch({
+      'GET /api/insights': () => jsonResponse(200, { ...data({}), months: ['2026-10', '2026-11'], month: '2026-11' }),
+      'GET /api/insights?lang=en&month=2026-10': () => jsonResponse(200, data({})),
+    });
+    const stalled = stalledSseResponse(sseText([['meta', {}]]));
+    const fetchFn: typeof insights.fetch = (url, init) => {
+      if (url.startsWith('/api/insights/summary')) {
+        signals.push(init?.signal ?? undefined);
+        init?.signal?.addEventListener('abort', () => undefined);
+        return fakeFetch(stalled).fetch(url, init);
+      }
+      return insights.fetch(url, init);
+    };
+    const api = createInsightsApi(fetchFn);
+    const { root } = await mount(<InsightsView lang="en" api={api} diary={createAccountApi(fetchFn)}
+      summary={(d, reload) => <MonthSummary key={d.month} lang="en" api={api} insights={{ ...d, summary: { ...d.summary, state: 'ready' } }}
+        reload={reload} />} />);
+    await waitFor(() => byText(root, 'November 2026'));
+    await click(byText(root, 'Write my month in a few lines', 'button'));
+    await click(byText(root, 'Previous month', 'button'));
+    await waitFor(() => byText(root, 'October 2026'));
+    expect(signals[0]!.aborted).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(byText(root, 'October 2026')).toBeTruthy(); // not pulled back
+    expect(insights.calls.filter((c) => c.url.startsWith('/api/insights'))).toHaveLength(2);
+  });
+
+  it('the text keeps its line breaks and the status is the one live region while it streams', async () => {
+    const served = fakeFetch(stalledSseResponse(sseText([['meta', {}], ['text', { text: 'One\nTwo' }]])));
+    const { root } = await mount(<MonthSummary lang="en" api={createInsightsApi(served.fetch)} insights={data({})} reload={vi.fn()} />);
+    await click(byText(root, 'Write my month in a few lines', 'button'));
+    await waitFor(() => byText(root, 'One\nTwo'));
+    expect(root.querySelectorAll('[aria-live], [role="status"]')).toHaveLength(1);
+    expect(root.querySelector('[role="status"]')!.textContent).toBe('Writing your month…');
   });
 });

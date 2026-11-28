@@ -76,8 +76,12 @@ export interface ApiOptions {
 }
 
 /** An abort signal that fires when nothing happened for `idleMs`; `touch` re-arms it, `stop` ends it for good. */
-function idleWatchdog(idleMs: number): { signal: AbortSignal; touch: () => void; stop: () => void } {
+function idleWatchdog(idleMs: number, outer?: AbortSignal | null): { signal: AbortSignal; touch: () => void; stop: () => void } {
   const controller = new AbortController();
+  if (outer) { // the caller leaves (unmount, another month): the request ends with it
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener('abort', () => controller.abort(), { once: true });
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const touch = () => {
     clearTimeout(timer);
@@ -88,11 +92,11 @@ function idleWatchdog(idleMs: number): { signal: AbortSignal; touch: () => void;
 }
 
 /** A GET or POST answered with a stream (spec 4.4a §4): the events as they come, then how the body ended. A JSON
- * answer instead (a refusal) is { type: 'error' } with its body. Silence for `idleMs` breaks the request. Stage 8.2:
+ * answer instead (a refusal) is { type: 'error' } with its body. Silence for `idleMs` breaks the request, and so does `init.signal`. Stage 8.2:
  * the month summary uses it as the reading does. */
 export async function streamEvents(fetchFn: FetchFn, idleMs: number, path: string, init: RequestInit,
   onEvent: (event: SseEvent) => void): Promise<StreamEnd> {
-  const watch = idleWatchdog(idleMs);
+  const watch = idleWatchdog(idleMs, init.signal);
   try {
     let response: Response;
     try {
