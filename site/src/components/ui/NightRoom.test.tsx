@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sendEvent } from '../../lib/analytics';
 import type { NightState } from '../../lib/nightRoom';
 import { panelConfig, type PanelPage } from '../../lib/panel';
 import { byText, cleanup, click, mount, queryText } from '../../lib/testing/dom';
@@ -17,7 +18,14 @@ function room(state: NightState, extra: Partial<NightRoomProps> = {}) {
   );
 }
 
-afterEach(() => cleanup());
+vi.mock('../../lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/analytics')>()), sendEvent: vi.fn(),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.mocked(sendEvent).mockClear();
+});
 
 describe('the night room and the diary (spec 4.4b §4)', () => {
   // L-EN-32, L-ES-26 (stage 2 matrix, owner decision 42): saving at launch is the reading's, not the Card of the Day's
@@ -184,5 +192,80 @@ describe('links under the drawn cards (stage 2 matrix, owner decisions 38, 41)',
   it('shows no link to the card of the card page itself (it would reload the page and close the reading)', async () => {
     expect(await links(one('en', 'card_page'), 'en', 'card')).toEqual([]);
     expect(await links(one('es', 'card_page'), 'es', 'card')).toEqual([]);
+  });
+});
+
+// Stage 8.2 §2: "Earlier on this topic" under the answer, before the card links; a guest's one line to sign in
+describe('earlier readings on the same topic (stage 8.2 §2)', () => {
+  const MOON: DrawnCard = { card_id: 'major-18-moon', name: 'The Moon', position: 'past', reversed: true };
+  const SUN: DrawnCard = { card_id: 'major-19-sun', name: 'The Sun', position: 'card', reversed: false };
+  const love = (earlier: ReadingCreated['earlier']): ReadingCreated => ({
+    id: 'r9', lang: 'en', kind: 'three', verdict: null, soft_line: null, remaining: 1, earlier,
+    cards: [{ ...MOON, reversed: false }, { ...SUN, position: 'present' }, { ...MOON, position: 'path' }],
+  });
+  const EARLIER = [
+    { id: 'e2', created_at: '2026-11-12T18:00:00Z', kind: 'yes_no' as const, cards: [SUN], outcome: 'partly' as const },
+    { id: 'e1', created_at: '2026-11-02T18:00:00Z', kind: 'three' as const, cards: [MOON, SUN], outcome: null },
+  ];
+  const mountLove = (reading: ReadingCreated, saved: boolean | null) => mount(room(shown(reading, { headline: 'Open up.' }), {
+    config: panelConfig('love', 'en'), threeCards: true,
+    save: saved === null ? null : { saved, href: '/diary?r=r9', onSave: vi.fn() },
+  }));
+
+  it('lists the earlier readings with date, kind, cards, the mark and "Open", between Save and the card links', async () => {
+    const { root } = await mountLove(love(EARLIER), true);
+    const actions = Array.from(root.querySelector('.night__actions')!.children).map((el) => el.className);
+    expect(actions.slice(0, 3)).toEqual(['saved-mark', 'earlier', 'more-cards']);
+    const block = root.querySelector('.earlier')!;
+    expect(block.querySelector('h3')!.textContent).toBe('Earlier on this topic');
+    const rows = Array.from(block.querySelectorAll('li > span')).map((span) => span.textContent);
+    expect(rows).toEqual(['12 November 2026 · Yes or no · The Sun · Partly',
+      '2 November 2026 · Three cards · The Moon (reversed), The Sun']);
+    const links = Array.from(block.querySelectorAll<HTMLAnchorElement>('a'));
+    expect(links.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
+      ['/diary?r=e2', 'Open 12 November 2026'], ['/diary?r=e1', 'Open 2 November 2026']]);
+    expect(block.querySelector('a .visually-hidden')!.textContent).toBe(' 12 November 2026');
+  });
+
+  it('no earlier readings, no block; a guest on a tool with a topic gets the sign-in line', async () => {
+    const signedIn = await mountLove(love([]), true);
+    expect(signedIn.root.querySelector('.earlier')).toBeNull();
+    signedIn.unmount();
+    const guest = await mountLove(love(undefined), false);
+    const line = guest.root.querySelector<HTMLAnchorElement>('.earlier--guest a')!;
+    expect([line.getAttribute('href'), line.textContent]).toEqual(['/diary',
+      'Sign in and the reader will remember your readings on this topic']);
+    guest.unmount();
+    const off = await mountLove(love(undefined), null); // sign-in is off: no line
+    expect(off.root.querySelector('.earlier')).toBeNull();
+  });
+
+  it('a tool without a topic never shows the guest line; Spanish uses the diary words', async () => {
+    const { root, unmount } = await mount(room(shown(ONE, { headline: 'Slow down.' }), { save: { saved: false, href: '/diary?r=r1', onSave: vi.fn() } }));
+    expect(root.querySelector('.earlier')).toBeNull();
+    unmount();
+    const es = await mount(room(shown({ ...love([{ ...EARLIER[0], cards: [{ ...SUN, name: 'El Sol' }] }]), lang: 'es' }, { headline: 'Ábrete.' }), {
+      lang: 'es', config: panelConfig('love', 'es'), threeCards: true, save: { saved: true, href: '/es/diario?r=r9', onSave: vi.fn() } }));
+    expect(es.root.querySelector('.earlier h3')!.textContent).toBe('Antes sobre este tema');
+    expect(es.root.querySelector('.earlier li > span')!.textContent).toBe('12 de noviembre de 2026 · Sí o no · El Sol · En parte');
+    expect(es.root.querySelector('.earlier a')!.getAttribute('href')).toBe('/es/diario?r=e2');
+  });
+  it('"Open" sends earlier_open and the guest line sends earlier_signin_click: the tool, no params, navigation not stopped', async () => {
+    const signedIn = await mountLove(love(EARLIER), true);
+    const open = signedIn.root.querySelector<HTMLAnchorElement>('.earlier a')!;
+    const opened = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(() => { open.dispatchEvent(opened); });
+    expect(opened.defaultPrevented).toBe(false);
+    expect(vi.mocked(sendEvent).mock.calls.map(([e]) => e)).toEqual([
+      { name: 'earlier_open', tool: 'love', lang: 'en', params: {} }]);
+    signedIn.unmount();
+    vi.mocked(sendEvent).mockClear();
+    const guest = await mountLove(love(undefined), false);
+    const line = guest.root.querySelector<HTMLAnchorElement>('.earlier--guest a')!;
+    const clicked = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(() => { line.dispatchEvent(clicked); });
+    expect(clicked.defaultPrevented).toBe(false);
+    expect(vi.mocked(sendEvent).mock.calls.map(([e]) => e)).toEqual([
+      { name: 'earlier_signin_click', tool: 'love', lang: 'en', params: {} }]);
   });
 });

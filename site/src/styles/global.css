@@ -291,6 +291,10 @@ main:focus { outline: none; } /* <main tabindex="-1"> takes focus from the skip 
 .night__actions { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-6); }
 /* the links under the drawn cards (owner decision 41): a compact list of text links, one row per card, each link a
    44 px tap target; the focus ring is the night one (.night :focus-visible) */
+.earlier { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; }
+.earlier ul { list-style: none; margin: 0; padding: 0; }
+.earlier li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); }
+.earlier a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-night-accent); font-weight: 600; }
 .more-cards ul { list-style: none; margin: 0; padding: 0; }
 .more-cards li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); }
 .more-cards a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-night-accent); font-weight: 600; }

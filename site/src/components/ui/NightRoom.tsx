@@ -9,6 +9,8 @@
 // closes the sheet first, and the room behind it is inert) or "Saved to your diary ✓" with the link to the entry;
 // below it a compact list of text links, one row per drawn card, that follow the launch rows of the stage 2 matrix
 // for the tool (owner decision 38, drawnCardLink in src/lib/routes.ts); then "Back to …" and "Ask another question".
+// Stage 8.2 §2: between "Save" and the card links, "Earlier on this topic" (EarlierBlock) for a signed-in owner with
+// earlier readings on the topic, or, for a guest on a tool with a topic, one line to sign in.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { fill, t, type DictKey } from '../../i18n';
@@ -22,6 +24,7 @@ import { drawnCardLink } from '../../lib/routes';
 import type { DrawnCard, Lang, Position, Vote } from '../../lib/types';
 import { CardArt, CardName } from './CardFace';
 import { CrisisView } from './CrisisView';
+import { EarlierBlock, EarlierGuest } from './EarlierBlock';
 import { HelpLine } from './HelpLine';
 import { CloseIcon, VerdictIcon } from './icons';
 import { PlusCard } from './PlusCard';
@@ -89,6 +92,8 @@ export function NightRoom(props: NightRoomProps) {
   const timed = timedSpread(state); // past · present · path (not the three yes/no cards)
   const votes = cardVotes(state);
   const withAnswer = state.phase === 'reading' && answerVisible(state);
+  const earlier = reading?.earlier ?? [];
+  const guestOnTopic = config.topic !== null && Boolean(props.save) && !props.save?.saved; // sign-in is on
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -234,6 +239,7 @@ export function NightRoom(props: NightRoomProps) {
                   ) : (
                     <button type="button" class="btn btn--gold" ref={saveButton} onClick={props.save.onSave}>{d.saveToDiary}</button>
                   )) : null}
+                  {earlier.length > 0 ? <EarlierBlock lang={lang} tool={config.tool} earlier={earlier} /> : guestOnTopic ? <EarlierGuest lang={lang} tool={config.tool} /> : null}
                   {drawnRows.length > 0 ? (
                     <div class="more-cards">
                       {three ? <span class="answer__label" id="more-cards-label">{d.moreAbout}</span> : null}
