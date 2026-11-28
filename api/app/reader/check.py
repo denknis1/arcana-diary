@@ -55,6 +55,7 @@ _CLAUSE_END = re.compile(r"[.,!?;:—–\n]|\b(but|pero|aunque)\b", re.IGNORECAS
 WORD_LIMITS = {1: (90, 150), 3: (180, 250)}
 FOLLOWUP_WORDS = (60, 120)
 DAILY_WORDS = (60, 100)
+SUMMARY_WORDS = (120, 180)  # stage 8.2 §3.3: the month in a few lines
 _WORD = re.compile(r"[\w’'-]+")
 
 

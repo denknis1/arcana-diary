@@ -179,3 +179,83 @@ def test_spanish_orientation_words_agree_with_every_card_name():
     text = reading_input(reading, BASE.excerpts(reading["cards"], "es", None), None)
     assert text.count('orientation="al revés"') == 2 and text.count('orientation="al derecho"') == 1
     assert 'orientation="invertida"' not in text and 'orientation="derecha"' not in text
+
+
+# --- stage 8.2 §4: the month summary's input — exactly what the spec allows, nothing else ---
+
+from datetime import datetime, timezone  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from app import insights  # noqa: E402
+from app.reader.compose import summary_messages, summary_reading  # noqa: E402
+
+MX = ZoneInfo("America/Mexico_City")
+MARKERS = ("NOTE-SECRET", "ANSWER-SECRET", "REDIRECT-QUESTION", "UNCHECKED-QUESTION", "outcome", "after_breakup",
+           "came true", "FOLLOWUP-SECRET")
+
+
+def month_row(**overrides) -> dict:
+    """A row as repo.month_readings could give it — and with every field it must NOT give, to prove they are never
+    read: the note, the outcome, the answer, the situation, a follow-up."""
+    row = {"created_at": datetime(2026, 11, 3, 18, tzinfo=timezone.utc), "kind": "three", "topic": "love",
+           "question": "How can I open up?", "verdict": None, "guard_group": "ok", "guard_source": "model",
+           "cards": [{"card_id": "major-18-moon", "position": "past", "reversed": True},
+                     {"card_id": "cups-02-two", "position": "present", "reversed": False},
+                     {"card_id": "major-00-fool", "position": "path", "reversed": False}],
+           "note": "NOTE-SECRET", "outcome": "yes", "answer": {"model": {"headline": "ANSWER-SECRET"}},
+           "situation": "after_breakup", "followups": [{"question": "FOLLOWUP-SECRET"}]}
+    row.update(overrides)
+    return row
+
+
+def compose_month(readings, draws, lang="en") -> str:
+    tally = insights.month_cards(readings, draws, BASE.deck, BASE.order)
+    [message] = summary_messages(date(2026, 11, 1), lang, readings, draws, BASE, MX, tally)
+    assert message["role"] == "user"
+    return message["content"]
+
+
+def test_the_summary_input_never_holds_a_mark_a_note_an_answer_or_a_redirected_question():
+    readings = [month_row(),
+                month_row(guard_group="redirect_person", question="REDIRECT-QUESTION", topic="love", kind="yes_no",
+                          verdict="yes", cards=[{"card_id": "swords-10-ten", "position": "card", "reversed": False}]),
+                month_row(guard_source="timeout", question="UNCHECKED-QUESTION", topic="work"),
+                month_row(question=None, topic=None, guard_source=None)]
+    draws = [{"day": date(2026, 11, 5), "card_id": "major-18-moon", "reversed": False, "felt": "yes",
+              "note": "NOTE-SECRET"}]
+    content = compose_month(readings, draws)
+    for marker in MARKERS:
+        assert marker not in content, marker
+    assert content.count("<reading ") == 4  # a redirected reading keeps its date, kind and cards
+    assert '<reading date="2026-11-03" kind="yes or no">\n<cards>Ten of Swords (single card, upright)</cards>\n' \
+           "</reading>" in content  # no topic, no question, no verdict
+    assert "<topic>work</topic>" in content  # an unchecked question goes, its topic stays
+    assert "<question>How can I open up?</question>" in content and content.count("<question>") == 1
+    assert "2026-11-05: The Moon, upright" in content
+
+
+def test_the_summary_input_has_the_tally_and_the_keywords_of_the_months_cards():
+    content = compose_month([month_row()], [{"day": date(2026, 11, 5), "card_id": "major-18-moon",
+                                             "reversed": False}])
+    assert content.startswith('<month value="2026-11" lang="en">\n<readings count="1">')
+    assert "<cards>The Moon (past, reversed); Two of Cups (present, upright); The Fool (where it leads, upright)" \
+           "</cards>" in content
+    assert "most frequent: The Moon ×2; The Fool ×1; Two of Cups ×1" in content
+    assert "major arcana 3, Cups 1, Pentacles 0, Swords 0, Wands 0" in content and "reversed: 1 of 4" in content
+    assert "The Moon: uncertainty, intuition, dreams, hidden feelings" in content
+    assert content.count("The Moon:") == 1 and content.endswith("</meanings>\n</month>")
+
+
+def test_the_summary_input_in_spanish_escapes_the_question_and_labels_the_verdict():
+    row = month_row(kind="yes_no", verdict="yes", question="¿<b>Me animo</b>?",
+                    cards=[{"card_id": "major-19-sun", "position": "card", "reversed": False}])
+    content = compose_month([row], [], lang="es")
+    assert '<reading date="2026-11-03" kind="sí o no">' in content and "<topic>amor</topic>" in content
+    assert "<question>¿&lt;b&gt;Me animo&lt;/b&gt;?</question>" in content
+    assert "<verdict>Sí</verdict>" in content and "El Sol (carta única, al derecho)" in content
+    assert '<daily count="0">\n</daily>' in content
+
+
+def test_a_reading_late_at_night_is_dated_by_the_persons_own_day():
+    late = month_row(created_at=datetime(2026, 11, 1, 5, 30, tzinfo=timezone.utc))  # 23:30 on 31.10 in Mexico City
+    assert summary_reading(late, "en", BASE, MX)["date"] == date(2026, 10, 31)

@@ -8,7 +8,7 @@ from typing import Iterator, Protocol
 from app.reader.errors import ProviderError, ProviderRefusal, ProviderTimeout, StreamResult
 
 __all__ = ["Provider", "FakeProvider", "FakeReply", "ProviderError", "ProviderRefusal", "ProviderTimeout",
-           "StreamResult", "canned_answer", "canned_text", "split_chunks"]
+           "StreamResult", "canned_answer", "canned_summary", "canned_text", "split_chunks"]
 
 
 class Provider(Protocol):
@@ -43,12 +43,28 @@ def canned_text() -> str:
             "it where you can see it.")
 
 
+def canned_summary() -> str:
+    """A month summary of 120-180 words that passes the checks (stage 8.2), for tests and keyless local runs."""
+    return ("This month your cards kept coming back to the same quiet place. The Moon showed up more than any other "
+            "card, and the major arcana were close to half of everything you drew, so the month seems to have asked "
+            "big questions of you rather than small ones. Cups appeared often too, which can point to a month spent "
+            "close to your feelings and to the people around you.\n\n"
+            "If one card was the voice of the month, it may have been the Moon: uncertainty, intuition and dreams. "
+            "If this fits, you may have been learning to move forward without seeing the whole road, trusting what "
+            "you sense a little more than what you can prove.\n\n"
+            "Several cards came reversed, a gentle sign that some of this is still taking shape inside you. As a new "
+            "month begins, here is a question to carry with you: what would it look like to trust your own sense of "
+            "things a little more?")
+
+
 def split_chunks(text: str, size: int = 12) -> list[str]:
     return [text[i:i + size] for i in range(0, len(text), size)]
 
 
 def _canned_for(messages: list[dict]) -> str:
     first = messages[0]["content"] if messages else ""
+    if first.startswith("<month"):
+        return canned_summary()  # stage 8.2: the month in a few lines
     if len(messages) > 1 or first.startswith("<daily"):
         return canned_text()  # a follow-up or the card of the day: plain text
     match = re.search(r'<cards count="(\d)"', first)

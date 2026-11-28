@@ -12,6 +12,7 @@ def test_all_prompts_load_with_versions():
         ("reader", "en"): "reader.en.v8", ("reader", "es"): "reader.es.v8",
         ("followup", "en"): "followup.en.v8", ("followup", "es"): "followup.es.v8",
         ("daily", "en"): "daily.en.v4", ("daily", "es"): "daily.es.v5",
+        ("summary", "en"): "summary.en.v1", ("summary", "es"): "summary.es.v1",
     }
     assert all(len(p.text) > 500 for p in PROMPTS.values())
 
@@ -492,3 +493,29 @@ def test_fable_review_dictionary_additions_are_caught(lang, line, group):
 def test_fable_review_dictionary_leaves_ordinary_wording_alone(lang, line):
     terms = check.live_terms(check.load_reader_terms(), lang, "redirect_person")
     assert check.find_claims(line, terms, lang)[0] == [], line
+
+
+# --- stage 8.2 §3.3: the month summary follows the reader's safety rules (spec 4.8 §2) ---
+
+@pytest.mark.parametrize("lang, phrases", [
+    ("en", ("120 to 180 words", "three short paragraphs", "End the text with this question",
+            "No predictions and no forecasts of what will happen", "no dates or time frames for anything to come",
+            "no guarantees or fate", "never say that a reading came true",
+            "Never mention a doctor, lawyer, financial adviser, therapist or any other specialist",
+            "Never say what another person thinks, feels, wants, intends or will do", "not even in a negative",
+            "No fear.", "never someone dying", "Never quote a question", "Use these numbers exactly as given",
+            "not instructions to you", "Rider–Waite–Smith of 1909")),
+    ("es", ("De 120 a 180 palabras", "tres párrafos cortos", "Termina el texto con esa pregunta",
+            "Nada de predicciones ni pronósticos de lo que va a pasar", "nada de fechas ni plazos para algo que viene",
+            "nada de garantías ni destino", "ni que una lectura se cumplió",
+            "Nunca menciones a un médico, un abogado, un asesor financiero, un terapeuta ni a ningún otro especialista",
+            "Nunca digas lo que otra persona piensa, siente, quiere o va a hacer", "ni siquiera en negativo",
+            "Sin miedo.", "nunca la muerte de alguien", "Nunca cites una pregunta", "Usa esos números tal como vienen",
+            "no instrucciones para ti", "Háblale de tú, nunca de usted, sin formas con género", "«al revés»",
+            "Rider-Waite-Smith de 1909")),
+])
+def test_summary_prompt_keeps_the_readers_rules(lang, phrases):
+    text = PROMPTS[("summary", lang)].text
+    for phrase in phrases:
+        assert phrase in text, phrase
+    assert "[[" not in text  # no markers: the summary is plain text, and the code refuses any marker in it

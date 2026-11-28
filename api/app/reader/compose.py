@@ -38,6 +38,16 @@ POSITION_LABELS = {
 ORIENTATION = {"en": ("upright", "reversed"), "es": ("al derecho", "al revés")}
 # stage 4.5 §4: the three cards of a yes/no reading have no time, each is one vote of three
 ONE_OF_THREE = {"en": "one of three", "es": "una de tres"}
+# stage 8.2 §4: the month summary's input
+KIND_LABELS = {
+    "en": {"one": "one card", "three": "three cards", "yes_no": "yes or no", "card_page": "one card"},
+    "es": {"one": "una carta", "three": "tres cartas", "yes_no": "sí o no", "card_page": "una carta"},
+}
+SUIT_LABELS = {
+    "en": {"major": "major arcana", "cups": "Cups", "pentacles": "Pentacles", "swords": "Swords", "wands": "Wands"},
+    "es": {"major": "arcanos mayores", "cups": "Copas", "pentacles": "Oros", "swords": "Espadas", "wands": "Bastos"},
+}
+CHECKED_SOURCES = ("terms", "model")  # a question the check really classified (as repo.topic_history)
 
 
 @dataclass(frozen=True)
@@ -59,7 +69,7 @@ def load_prompt(name: str, lang: str | None = None, root: Path = PROMPTS_DIR) ->
 
 def load_prompts(root: Path = PROMPTS_DIR) -> dict[tuple[str, str | None], Prompt]:
     prompts = {("guard", None): load_prompt("guard", None, root)}
-    for name in ("reader", "followup", "daily"):
+    for name in ("reader", "followup", "daily", "summary"):
         for lang in LANGS:
             prompts[(name, lang)] = load_prompt(name, lang, root)
     return prompts
@@ -171,3 +181,58 @@ def daily_messages(excerpt: dict, lang: str) -> list[dict]:
         "</daily>",
     ])
     return [{"role": "user", "content": content}]
+
+
+def summary_reading(row: dict, lang: str, base, zone) -> dict:
+    """Stage 8.2 §4 for one reading: what may go to the model for the month summary, and nothing else. The date,
+    the kind and the cards always; for a question in group ok the topic and the verdict, and the question itself
+    only when the check really classified it (as repo.topic_history); a redirected reading (health, safety, another
+    person, money) gives its date, kind and cards only. A mark, a note, an answer or the situation is never read
+    from the row."""
+    item = {"date": row["created_at"].astimezone(zone).date(), "kind": row["kind"],
+            "cards": [{"card_id": c["card_id"], "position": c["position"], "reversed": c["reversed"]}
+                      for c in row["cards"]],
+            "topic": None, "question": None, "verdict": None}
+    if row["guard_group"] == "ok":
+        item["topic"] = row["topic"]
+        item["verdict"] = label(row["verdict"], lang, base.rules) if row.get("verdict") else None
+        if row.get("question") and row.get("guard_source") in CHECKED_SOURCES:
+            item["question"] = row["question"]
+    return item
+
+
+def _card_line(card: dict, n_cards: int, lang: str, base) -> str:
+    three = card["position"] == "card" and n_cards == 3
+    position = ONE_OF_THREE[lang] if three else POSITION_LABELS[lang][card["position"]]
+    return f"{base.name(card['card_id'], lang)} ({position}, {ORIENTATION[lang][int(card['reversed'])]})"
+
+
+def summary_messages(first, lang: str, readings: list[dict], draws: list[dict], base, zone, tally: dict) -> list[dict]:
+    """Stage 8.2 §4: the ONLY input of the month summary — the month and the language; each reading through
+    summary_reading; each card of the day as its date, card and orientation; the counts the site shows (tally:
+    insights.month_cards); the keywords of the month's cards from our card base. readings: repo.month_readings
+    (answered, no crisis); draws: repo.month_draws. The person's text is escaped like the reader's question."""
+    items = [summary_reading(row, lang, base, zone) for row in readings]
+    lines = [f'<month value="{first.year:04d}-{first.month:02d}" lang="{lang}">', f'<readings count="{len(items)}">']
+    for item in items:
+        lines.append(f'<reading date="{item["date"].isoformat()}" kind="{KIND_LABELS[lang][item["kind"]]}">')
+        if item["topic"]:
+            lines.append(f"<topic>{TOPIC_LABELS[lang][item['topic']]}</topic>")
+        if item["question"]:
+            lines.append(f"<question>{_escape(item['question'])}</question>")
+        cards = "; ".join(_card_line(card, len(item["cards"]), lang, base) for card in item["cards"])
+        lines.append(f"<cards>{cards}</cards>")
+        if item["verdict"]:
+            lines.append(f"<verdict>{item['verdict']}</verdict>")
+        lines.append("</reading>")
+    lines += ["</readings>", f'<daily count="{len(draws)}">']
+    lines += [f"{d['day'].isoformat()}: {base.name(d['card_id'], lang)}, {ORIENTATION[lang][int(d['reversed'])]}"
+              for d in draws]
+    lines += ["</daily>", "<tally>",
+              "most frequent: " + "; ".join(f"{base.name(card_id, lang)} ×{count}" for card_id, count in tally["top"]),
+              ", ".join(f"{SUIT_LABELS[lang][suit]} {count}" for suit, count in tally["suits"].items()),
+              f"reversed: {tally['reversed']} of {tally['total']}", "</tally>", "<meanings>"]
+    seen = dict.fromkeys([c["card_id"] for item in items for c in item["cards"]] + [d["card_id"] for d in draws])
+    lines += [f"{base.name(card_id, lang)}: {', '.join(base.meaning(card_id, lang)['keywords'])}" for card_id in seen]
+    lines += ["</meanings>", "</month>"]
+    return [{"role": "user", "content": "\n".join(lines)}]
