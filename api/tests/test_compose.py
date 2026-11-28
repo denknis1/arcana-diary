@@ -4,6 +4,7 @@ from app.cards import load_cards
 from app.config import load_settings
 from datetime import date
 
+from app.reader import compose
 from app.reader.compose import (NO_QUESTION, SITUATIONS, answer_text, card_votes, daily_messages, followup_messages,
                                 history_block, load_prompt, reader_messages, reading_input)
 from helpers import make_reading
@@ -259,3 +260,28 @@ def test_the_summary_input_in_spanish_escapes_the_question_and_labels_the_verdic
 def test_a_reading_late_at_night_is_dated_by_the_persons_own_day():
     late = month_row(created_at=datetime(2026, 11, 1, 5, 30, tzinfo=timezone.utc))  # 23:30 on 31.10 in Mexico City
     assert summary_reading(late, "en", BASE, MX)["date"] == date(2026, 10, 31)
+
+
+def test_summary_messages_skip_an_unknown_card_or_topic(caplog):
+    """Review M-d: a reading or card of the day with a key the deck or topics do not know is left out."""
+    import logging
+    from datetime import datetime, timezone
+    base = BASE
+    zone = timezone.utc
+    when = datetime(2026, 10, 5, 12, tzinfo=timezone.utc)
+
+    def row(card_id, topic="work"):
+        return {"created_at": when, "kind": "one", "topic": topic, "question": "Q-private?", "verdict": None,
+                "guard_group": "ok", "guard_source": "model",
+                "cards": [{"card_id": card_id, "position": "card", "reversed": False}]}
+
+    readings = [row("major-18-moon"), row("no-such-card"), row("major-00-fool", topic="no-such-topic")]
+    draws = [{"day": date(2026, 10, 9), "card_id": "no-such-draw", "reversed": False},
+             {"day": date(2026, 10, 10), "card_id": "major-18-moon", "reversed": True}]
+    tally = {"top": [("major-18-moon", 1)], "suits": {}, "reversed": 0, "total": 1}
+    with caplog.at_level(logging.WARNING):
+        [message] = compose.summary_messages(date(2026, 10, 1), "en", readings, draws, base, zone, tally)
+    content = message["content"]
+    assert content.count("<reading ") == 1 and '<readings count="1">' in content and '<daily count="1">' in content
+    assert "no-such" not in content
+    assert "no-such-card" in caplog.text and "Q-private" not in caplog.text

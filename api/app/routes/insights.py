@@ -12,6 +12,7 @@
 Both count against the per-address limit of the Card of the Day routes. No mark, note or answer goes to a model
 (compose.summary_messages takes only what spec §4 allows); everything shown is text.
 """
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Query, Request
@@ -25,11 +26,24 @@ from app.routes.daily import too_fast
 from app.routes.diary import diary_item
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("arcana.insights")
 
 
 def cards_view(ctx, month: dict, lang: str) -> dict:
     return {**month, "top": [{"card_id": card_id, "name": ctx.cards.name(card_id, lang), "count": count}
-                             for card_id, count in month["top"]]}
+                             for card_id, count in month["top"] if card_id in ctx.cards.deck]}
+
+
+def waiting_view(ctx, rows: list[dict]) -> list[dict]:
+    """The readings waiting for a mark; one with a card the deck does not know is skipped (key logged), not a 500."""
+    items = []
+    for row in rows:
+        unknown = [c["card_id"] for c in row["cards"] if c["card_id"] not in ctx.cards.deck]
+        if unknown:
+            log.warning("insights: a waiting reading skipped, unknown card keys %s", unknown)
+            continue
+        items.append(diary_item(ctx, row))
+    return items
 
 
 def summary_view(state: str, first, row: dict | None) -> dict:
@@ -77,7 +91,7 @@ def get_insights(request: Request, lang: Literal["en", "es"], month: str | None 
     return respond(200, {
         "today": today.isoformat(), "month": journal.month_key(first),
         "months": [journal.month_key(oldest), journal.month_key(current)], "locked": locked,
-        "outcomes": outcomes, "waiting": [diary_item(ctx, row) for row in insights.waiting(visible, today, zone)],
+        "outcomes": outcomes, "waiting": waiting_view(ctx, insights.waiting(visible, today, zone)),
         "cards": cards, "summary": month_summary})
 
 

@@ -27,7 +27,9 @@ from app.reader.flow import Detached, log_call, rewrite_section, sse
 
 log = logging.getLogger("arcana.reader")
 
-SUMMARY_MAX_TOKENS = 1500
+SUMMARY_MAX_TOKENS = 2000  # as the card of the day: adaptive thinking shares it with the 180 words (review I1)
+SUMMARY_MIN_WORDS = 90   # the prompt asks for 120-180; outside this loose band the text is not kept (review I2)
+SUMMARY_MAX_WORDS = 240
 SUMMARY_MAX_CHARS = 4000  # the column's CHECK (migration 010); 180 words are about 1,100 characters
 MARKER = re.compile(r"\[\[|\]\]")
 
@@ -43,7 +45,8 @@ class SummaryJob:
 
 def failure(text: str, outcome, terms, lang: str) -> str | None:
     """Why the text cannot be kept (None when it can): the call failed, was cut or refused; it is empty or longer than
-    the column holds; it has a marker; or a live-dictionary claim. Reasons only, never any text."""
+    the column holds, or far outside the asked 120-180 words (under SUMMARY_MIN_WORDS or over SUMMARY_MAX_WORDS);
+    it has a marker; or a live-dictionary claim. Reasons only, never any text."""
     if isinstance(outcome, Failed):
         return outcome.reason
     if outcome is None or outcome.result.stop_reason == "max_tokens":
@@ -54,6 +57,8 @@ def failure(text: str, outcome, terms, lang: str) -> str | None:
         return "long"
     if MARKER.search(text):
         return "markers"
+    if not SUMMARY_MIN_WORDS <= check.word_count(text) <= SUMMARY_MAX_WORDS:
+        return "length"
     if check.banned_in(text, terms, lang):
         return "banned"
     return None
@@ -89,22 +94,32 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
             try:
                 if rewrite.gendered({"summary": text}, job.lang):
                     rewritten = rewrite_section(ctx, job.lang, "summary", text, terms=terms)
+                    if rewritten is None:
+                        reason = "gender"  # a permanent text keeps no gendered form: not saved unrewritten (M-f)
             except Exception:  # nothing after the stream may lose the finished text (as the reader, Fable I4)
-                log.exception("gender rewrite failed: the summary stays as written")
-        if reason is None and not check.length_ok(rewritten or text, check.SUMMARY_WORDS):
-            log.info("summary length out of range: %s words", check.word_count(rewritten or text))
-        try:
-            with ctx.db.connect() as conn:
-                if outcome is not None:
+                log.exception("gender rewrite failed")
+                reason = "gender"
+        if reason == "length":
+            log.warning("summary length out of range: %s words", check.word_count(text))
+        elif reason is None and not check.length_ok(rewritten or text, check.SUMMARY_WORDS):
+            log.info("summary length outside the asked range: %s words", check.word_count(rewritten or text))
+        if outcome is not None:  # its own transaction: the paid call is counted whatever happens to the text (M-a)
+            try:
+                with ctx.db.connect() as conn:
                     log_call(conn, ctx, None, "summary", ctx.reader.model, prompt.version, outcome, SUMMARY_MAX_TOKENS)
-                if reason is None:
-                    saved = repo.save_summary(conn, job.user_id, job.first, rewritten or text, ctx.reader.model,
-                                              prompt.version, ctx.clock())
-                    reason = None if saved else "gone"  # the account was deleted meanwhile
-        except DatabaseUnavailable as exc:
-            log.error("summary stream: not saved: %s", exc)
-            yield sse("error", {"reason": "db"})
-            return
+            except Exception as exc:
+                log.warning("summary call not logged: %s", type(exc).__name__)
+        if reason is None:
+            try:
+                with ctx.db.connect() as conn:
+                    kept = repo.save_summary(conn, job.user_id, job.first, rewritten or text, ctx.reader.model,
+                                             prompt.version, ctx.clock())
+                saved = kept  # only after the commit: a failed commit still releases the claim (M-b)
+                reason = None if kept else "gone"  # the account was deleted meanwhile
+            except DatabaseUnavailable as exc:
+                log.error("summary stream: not saved: %s", exc)
+                yield sse("error", {"reason": "db"})
+                return
         if reason is not None:
             log.warning("summary of %s not kept: %s", month, reason)
             yield sse("fallback", {"reason": reason})

@@ -4,11 +4,14 @@ Tags are in English for the model; values are in the reading's language. The per
 cannot close or open tags; card meanings come only from content/cards (the reader reads only from them).
 """
 import html
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from app.cards import label
 from app.reader.sections import SECTION_ORDER
+
+log = logging.getLogger("arcana.reader")
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 VERSION_PREFIX = "prompt-version: "
@@ -212,7 +215,18 @@ def summary_messages(first, lang: str, readings: list[dict], draws: list[dict], 
     summary_reading; each card of the day as its date, card and orientation; the counts the site shows (tally:
     insights.month_cards); the keywords of the month's cards from our card base. readings: repo.month_readings
     (answered, no crisis); draws: repo.month_draws. The person's text is escaped like the reader's question."""
-    items = [summary_reading(row, lang, base, zone) for row in readings]
+    items = []
+    for row in readings:
+        item = summary_reading(row, lang, base, zone)
+        unknown = [c["card_id"] for c in item["cards"] if c["card_id"] not in base.deck]
+        if unknown or (item["topic"] and item["topic"] not in TOPIC_LABELS[lang]):
+            log.warning("summary input: a reading skipped, unknown key %s", unknown or item["topic"])
+            continue  # one odd row must not lose the month (review M-d)
+        items.append(item)
+    unknown = {d["card_id"] for d in draws if d["card_id"] not in base.deck}
+    if unknown:
+        log.warning("summary input: cards of the day skipped, unknown keys %s", sorted(unknown))
+        draws = [d for d in draws if d["card_id"] not in unknown]
     lines = [f'<month value="{first.year:04d}-{first.month:02d}" lang="{lang}">', f'<readings count="{len(items)}">']
     for item in items:
         lines.append(f'<reading date="{item["date"].isoformat()}" kind="{KIND_LABELS[lang][item["kind"]]}">')

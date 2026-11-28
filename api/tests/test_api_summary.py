@@ -1,11 +1,14 @@
 """Stage 8.2 §3.3, §4: POST /api/insights/summary — the month in a few lines, once per account and month, streamed;
 only what spec §4 allows goes to the model; a failed call does not use the month; the call is in the daily budget.
 Only the fake provider is called here."""
+import logging
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
-from app import repo
-from app.reader import check, summary
+from app import daily, repo
+from app.db import DatabaseUnavailable
+from app.reader import check, flow, summary
 from app.reader.engine import Failed, Finished
 from app.reader.provider import FakeReply, StreamResult, canned_summary, split_chunks
 from helpers import bearer, parse_sse
@@ -78,6 +81,8 @@ def test_only_what_the_spec_allows_reaches_the_model(api):
         conn.execute("UPDATE readings SET answer = %s", ('{"model": {"headline": "ANSWER-8c3"}, "fallback": null}',))
     reading_at(api, datetime(2026, 10, 8, 18, tzinfo=timezone.utc), question="REDIRECT-8c3?",
                guard_group="redirect_topic")
+    reading_at(api, datetime(2026, 10, 10, 18, tzinfo=timezone.utc), question="CRISIS-8c3?", shown="crisis")
+    reading_at(api, datetime(2026, 10, 11, 18, tzinfo=timezone.utc), question="UNCHECKED-8c3?", guard_source="timeout")
     draw(api, date(2026, 10, 9), "major-18-moon")
     with api.db.connect() as conn:
         conn.execute("UPDATE daily_draws SET felt = 'no', note = 'DAILYNOTE-8c3'")
@@ -85,10 +90,12 @@ def test_only_what_the_spec_allows_reaches_the_model(api):
     [call] = api.reader.stream_calls()
     assert call["system"] == api.ctx.prompts[("summary", "en")].text
     content = call["messages"][0]["content"]
-    for marker in ("NOTE-8c3", "ANSWER-8c3", "REDIRECT-8c3", "DAILYNOTE-8c3", "after_breakup", "yes"):
+    for marker in ("NOTE-8c3", "ANSWER-8c3", "REDIRECT-8c3", "DAILYNOTE-8c3", "CRISIS-8c3", "UNCHECKED-8c3",
+                   "after_breakup", "after a breakup", "después de una ruptura", "<situation", "yes"):
         assert marker not in content, marker
-    assert content.count("<reading ") == 4 and "2026-10-09: The Moon, upright" in content
+    assert content.count("<reading ") == 5 and "2026-10-09: The Moon, upright" in content  # the crisis one is out
     assert content.count("<question>What should I focus on at work?</question>") == 3  # checked by the model
+    assert content.count("<question>") == 3  # not the unchecked one, not the redirected one, not the crisis one
 
 
 def test_a_failed_call_does_not_use_the_month(api):
@@ -190,7 +197,7 @@ def test_why_a_summary_is_not_kept():
     assert summary.failure(canned_summary(), done, terms, "en") is None
     assert [summary.failure(text, outcome, terms, "en") for text, outcome in (
         ("Half", Failed("timeout", True, 5, 9)), (canned_summary(), cut), ("", done), ("x" * 4001, done),
-        ("[[step]] Walk.", done), ("You will definitely meet someone.", done))] == [
+        ("[[step]] Walk.", done), (canned_summary() + " You will definitely meet someone.", done))] == [
         "timeout", "cut", "empty", "long", "markers", "banned"]
 
 
@@ -213,3 +220,135 @@ def test_a_stale_generation_releases_only_its_own_claim(api):
     summary.release(api.ctx, summary.SummaryJob(ANA, OCTOBER, "en", [], second_claim))
     assert summary_row(api)["started_at"] is None
 
+
+
+def words(n: int) -> str:
+    return " ".join(["quiet"] * n)
+
+
+def test_the_summary_has_room_for_thinking_as_the_card_of_the_day():
+    """Review I1: adaptive thinking shares max_tokens with the 180 words."""
+    assert summary.SUMMARY_MAX_TOKENS == daily.DAILY_MAX_TOKENS == 2000
+
+
+def test_a_text_far_outside_the_word_range_is_not_kept(api, caplog):
+    """Review I2: under 90 or over 240 words is a failed generation (not saved, the claim released, the attempt
+    counted, the call logged, the word count in the log and never the text); 90 and 240 are kept."""
+    october(api)
+    assert (summary.SUMMARY_MIN_WORDS, summary.SUMMARY_MAX_WORDS) == (90, 240)
+    api.reader.replies = [FakeReply(chunks=split_chunks(words(89))), FakeReply(chunks=split_chunks(words(241)))]
+    with caplog.at_level(logging.INFO):
+        reasons = [events_of(write(api))[-2][1]["reason"] for _ in range(2)]
+    assert reasons == ["length", "length"]
+    row = summary_row(api)
+    assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 2)
+    assert len(summary_calls(api)) == 2
+    assert "89 words" in caplog.text and "241 words" in caplog.text and "quiet quiet" not in caplog.text
+    api.reader.replies = [FakeReply(chunks=split_chunks(words(90)))]
+    assert events_of(write(api))[-1][1] == {"saved": True}
+    assert summary_row(api)["text"] == words(90)
+
+
+def test_a_text_of_240_words_is_kept(api):
+    october(api)
+    api.reader.replies = [FakeReply(chunks=split_chunks(words(240)))]
+    assert events_of(write(api))[-1][1] == {"saved": True}
+
+
+def test_why_a_text_outside_the_range_is_not_kept():
+    done = Finished(StreamResult(10, 10, "end_turn", "m"), 5, 9)
+    terms = check.live_terms(check.load_reader_terms(), "en")
+    assert [summary.failure(words(n), done, terms, "en") for n in (89, 90, 240, 241)] == ["length", None, None, "length"]
+
+
+def test_a_failed_save_keeps_the_cost_row_and_releases_the_claim(api, monkeypatch):
+    """Review M-a: the paid call is in llm_calls (the budget) even when saving the text fails."""
+    october(api)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("save failed")
+
+    monkeypatch.setattr(repo, "save_summary", broken)
+    write(api)
+    assert len(summary_calls(api)) == 1
+    row = summary_row(api)
+    assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 1)
+
+
+def test_a_failed_cost_log_does_not_lose_the_text(api, monkeypatch):
+    """Review M-a, the other way: the text the person watched is saved though llm_calls failed."""
+    october(api)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("log failed")
+
+    monkeypatch.setattr(summary, "log_call", broken)
+    assert events_of(write(api))[-1][1] == {"saved": True}
+    assert summary_row(api)["text"] == canned_summary()
+
+
+def test_a_failed_commit_still_releases_the_claim(api, monkeypatch):
+    """Review M-b: "saved" is set only after the save's commit; a commit that fails frees the month at once."""
+    october(api)
+    real_save, real_connect, state = repo.save_summary, api.ctx.db.connect, {"fail": False}
+
+    def save(*args, **kwargs):
+        result = real_save(*args, **kwargs)
+        state["fail"] = True
+        return result
+
+    @contextmanager
+    def connect():
+        with real_connect() as conn:
+            yield conn
+            if state["fail"]:
+                state["fail"] = False
+                raise DatabaseUnavailable("commit failed")  # inside the transaction: rolled back
+
+    monkeypatch.setattr(repo, "save_summary", save)
+    monkeypatch.setattr(api.ctx.db, "connect", connect)
+    events = events_of(write(api))
+    assert events[-1] == ("error", {"reason": "db"})
+    monkeypatch.undo()
+    row = summary_row(api)
+    assert (row["text"], row["started_at"]) == (None, None)
+
+
+def test_an_unknown_card_or_topic_in_the_month_is_skipped_not_a_500(api, caplog):
+    """Review M-d: one odd row must not give a 500 on the summary or on GET /api/insights."""
+    october(api)
+    with api.db.connect() as conn:
+        conn.execute("UPDATE readings SET cards = '[{\"card_id\": \"no-such-card\", \"position\": \"past\","
+                     " \"reversed\": false}]'::jsonb WHERE created_at < %s", (datetime(2026, 10, 6, tzinfo=timezone.utc),))
+    reading_at(api, datetime(2026, 10, 8, 18, tzinfo=timezone.utc), guard_source="model")
+    shown = api.client.get("/api/insights", params={"lang": "en", "month": "2026-10", "tz": MX}, headers=bearer(ANA))
+    assert shown.status_code == 200 and shown.json()["cards"]["total"] > 0
+    with caplog.at_level(logging.WARNING):
+        events = events_of(write(api))
+    assert events[-1][1] == {"saved": True}
+    content = api.reader.stream_calls()[0]["messages"][0]["content"]
+    assert "no-such-card" not in content
+    assert content.count("<reading ") == 3 and '<readings count="3">' in content  # 4 readings, 1 skipped
+    assert "no-such-card" in caplog.text and "What should I focus on" not in caplog.text
+
+
+def test_a_spanish_text_with_a_gendered_form_is_not_saved_unrewritten(api, monkeypatch):
+    """Review M-f: the rewrite cannot run (budget spent) or fails: the text is not kept, the month stays open."""
+    october(api)
+    api.reader.replies = [FakeReply(chunks=split_chunks(SPANISH)), FakeReply(chunks=split_chunks(SPANISH))]
+    api.reader.json_replies = [{"text": SPANISH}]  # a rewrite that still has the gendered form
+    events = events_of(write(api, lang="es"))
+    assert events[-2][1] == {"reason": "gender"} and events[-1][1] == {"saved": False}
+    row = summary_row(api)
+    assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 1)
+    real, calls = flow.over_budget, {"n": 0}
+
+    def spent_after_the_summary(ctx):
+        calls["n"] += 1
+        return calls["n"] > 1 and True if calls["n"] > 1 else real(ctx)
+
+    monkeypatch.setattr(flow, "over_budget", spent_after_the_summary)
+    events = events_of(write(api, lang="es"))
+    assert events[-2][1] == {"reason": "gender"}
+    row = summary_row(api)
+    assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 2)

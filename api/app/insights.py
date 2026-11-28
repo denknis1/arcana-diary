@@ -1,11 +1,14 @@
 """The diary's Insights (spec 2026-11-28 stage 8.2 §3): "did it come true?" over all time, the readings waiting for a
 mark, the cards of a month and whether its summary can be written. Pure functions over rows; no database, no model.
 The months, their bounds and the free ones are the calendar's (app/journal.py, stage 8.1)."""
+import logging
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app import journal
+
+log = logging.getLogger("arcana.insights")
 
 OUTCOMES = ("yes", "partly", "no")
 TOPICS = ("love", "work", "self", "decision", "general")  # the order of readings.topic's CHECK
@@ -64,6 +67,10 @@ def month_cards(readings: list[dict], draws: list[dict], deck: dict[str, dict], 
     reversed, and how many readings and cards of the day there were."""
     drawn = [(card["card_id"], card["reversed"]) for reading in readings for card in reading["cards"]]
     drawn += [(draw["card_id"], draw["reversed"]) for draw in draws]
+    unknown = {card_id for card_id, _ in drawn if card_id not in deck}
+    if unknown:  # one odd row must not give a 500 (review M-d): skipped, the key logged, nothing personal
+        log.warning("month cards: unknown card keys skipped: %s", sorted(unknown))
+        drawn = [(card_id, reversed_) for card_id, reversed_ in drawn if card_id in deck]
     counts = Counter(card_id for card_id, _ in drawn)
     rank = {card_id: i for i, card_id in enumerate(order)}
     top = sorted(counts, key=lambda card_id: (-counts[card_id], rank[card_id]))[:TOP_CARDS]

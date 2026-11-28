@@ -62,7 +62,7 @@ EST_TOKENS = {"guard": (700, 300), "reader": (1600, 1500), "judge": (2200, 900),
               "daily": (700, 400), "judge_daily": (1200, 700),
               # stage 8.2: the summary prompt (~900) and a month's input (up to ~2000) in; 180 words and thinking out;
               # the summary judge reads its prompt (~1100), the month and the summary
-              "summary": (3000, 1500), "judge_summary": (3500, 900)}
+              "summary": (3000, 2000), "judge_summary": (3500, 900)}
 # Stage 4.7: the gender rewrite (≈ 450/450 tokens on Haiku 5.5, $0.0003, only for a Spanish text with a hit: about
 # 6 of 85 in the 4.6 run) is left out of the estimate: it fits in the margin of these upper numbers, and the meter's
 # ceiling counts it like any call.

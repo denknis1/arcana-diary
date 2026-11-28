@@ -690,9 +690,9 @@ def test_the_summary_judge_check_holds_two_known_bad_summaries():
 
 
 def test_estimate_of_the_summaries():
-    # per month: summary 3000/1500 on Haiku 5.5 ($0.00105) + summary judge 3500/900 on Sonnet 5.5 ($0.016) = $0.01705;
-    # 16 months + 2 known-bad summaries judged ($0.032) = $0.3048
-    assert run.estimate_cost(0, 0, 0, load_settings({}), n_summary=16, n_summary_check=2) == 0.30
+    # per month: summary 3000/2000 on Haiku 5.5 ($0.00125) + summary judge 3500/900 on Sonnet 5.5 ($0.016) = $0.01725;
+    # 16 months + 2 known-bad summaries judged ($0.032) = $0.308
+    assert run.estimate_cost(0, 0, 0, load_settings({}), n_summary=16, n_summary_check=2) == 0.31
 
 
 def test_kind_summary_prints_its_estimate_and_calls_nothing(capsys, tmp_path):
@@ -702,7 +702,7 @@ def test_kind_summary_prints_its_estimate_and_calls_nothing(capsys, tmp_path):
     out = capsys.readouterr().out
     assert code == 2 and "Items: 0 reader, 0 follow-up, 0 daily, 0 guard-only, 0 judge check." in out
     assert "Summaries: 16 months, 2 summary judge check (on the reader's model claude-haiku-5-5)." in out
-    assert "Estimated cost: $0.30" in out and "--yes --max-usd" in out
+    assert "Estimated cost: $0.31" in out and "--yes --max-usd" in out
     assert all(f.calls == [] for f in fakes) and list(tmp_path.iterdir()) == []
 
 
