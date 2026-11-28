@@ -88,7 +88,8 @@
       "heading": "10. ¿Qué guarda el diario?",
       "paragraphs": [
         "Una lectura sin sesión se conserva 7 días y luego se borra. Para quedártela, guárdala en tu diario e inicia sesión con un enlace que te llega al correo o con Google. Cada entrada guarda la pregunta, las cartas, la respuesta y las preguntas de seguimiento, una nota privada de hasta 1,000 caracteres que nunca se envía al modelo y, a partir del séptimo día, una marca para indicar si se cumplió, en parte o no.",
-        "El diario gratis muestra tus {diary_free} lecturas más recientes; las anteriores quedan ocultas, no borradas. Puedes eliminar cualquier entrada, descargar todas tus lecturas en un archivo o borrar tu cuenta, lo que elimina de inmediato tus lecturas y los datos de la cuenta. Si compartes el enlace de una lectura, se ven las cartas y la respuesta, nunca tu pregunta ni tu nota."
+        "El diario gratis muestra tus {diary_free} lecturas más recientes; las anteriores quedan ocultas, no borradas. Puedes eliminar cualquier entrada, descargar todas tus lecturas en un archivo o borrar tu cuenta, lo que elimina de inmediato tus lecturas y los datos de la cuenta. Si compartes el enlace de una lectura, se ven las cartas y la respuesta, nunca tu pregunta ni tu nota.",
+        "Con sesión iniciada, bajo la respuesta de una lectura con tema aparece «Antes sobre este tema»: hasta tres lecturas que el lector puede tener en cuenta, con su fecha, sus cartas y tus marcas. La pestaña Resumen del diario cuenta tus marcas de «se cumplió» y las cartas de cada mes. Una vez al mes puedes pedir tu mes en pocas líneas: el modelo recibe fechas, tipos de lectura, temas, cartas y las preguntas que puede ver; nunca tus notas, marcas ni respuestas. Mira hacia atrás, nunca hacia adelante."
       ]
     },
     {

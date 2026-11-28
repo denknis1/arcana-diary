@@ -87,7 +87,8 @@
       "heading": "10. The diary",
       "paragraphs": [
         "A guest reading is kept for 7 days, then deleted. To keep it, save it to your diary by signing in, either through a link sent to your e-mail or with Google. An entry holds the question, the cards, the answer and the follow-ups, a private note of up to 1,000 characters that is never sent to the AI model, and from the seventh day a mark for whether it came true, partly came true or did not.",
-        "The free diary lists your {diary_free} newest readings; older ones are hidden, not deleted. You can delete any entry, download all your readings as a file, or delete your account, which removes your readings and account data at once. A shared link to a reading shows the cards and the answer, never your question or your note."
+        "The free diary lists your {diary_free} newest readings; older ones are hidden, not deleted. You can delete any entry, download all your readings as a file, or delete your account, which removes your readings and account data at once. A shared link to a reading shows the cards and the answer, never your question or your note.",
+        "Under the answer of a signed-in reading on a topic, “Earlier on this topic” lists up to three of the readings the reader may take into account, with their dates, cards and your marks; your marks never go to the reader. The Insights tab of your diary counts your came-true marks over all time and the cards of each month. Once a month you can ask for your month in a few lines: the model gets the month's dates, kinds of reading, topics, cards and the questions it may see, never your notes, marks or answers. It looks back, never ahead, and stays in your diary."
       ]
     },
     {
