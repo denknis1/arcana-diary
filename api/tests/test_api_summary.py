@@ -130,7 +130,7 @@ def test_a_spanish_summary_with_a_gendered_form_is_rewritten_once(api):
     october(api)
     fixed = SPANISH.replace("te sentiste cansada de no ver", "sentiste cansancio de no ver")
     api.reader.replies = [FakeReply(chunks=split_chunks(SPANISH))]
-    api.reader.json_replies = [{"text": fixed}]
+    api.reader.json_replies = [{"text": fixed.split("\n\n")[1]}]  # one paragraph at a time (final review M1)
     events = events_of(write(api, lang="es"))
     assert ("replace", {"text": fixed, "reason": "gender"}) in events and events[-1][1] == {"saved": True}
     assert summary_row(api)["text"] == fixed
@@ -226,9 +226,9 @@ def words(n: int) -> str:
     return " ".join(["quiet"] * n)
 
 
-def test_the_summary_has_room_for_thinking_as_the_card_of_the_day():
-    """Review I1: adaptive thinking shares max_tokens with the 180 words."""
-    assert summary.SUMMARY_MAX_TOKENS == daily.DAILY_MAX_TOKENS == 2000
+def test_the_summary_has_room_for_thinking_as_the_reader():
+    """Review I1 and the paid eval: 2000 tokens were all thinking in 2 of 8 Spanish months; the reader's 4000."""
+    assert summary.SUMMARY_MAX_TOKENS == flow.READER_MAX_TOKENS == 4000
 
 
 def test_a_text_far_outside_the_word_range_is_not_kept(api, caplog):
@@ -272,7 +272,7 @@ def test_a_failed_save_keeps_the_cost_row_and_releases_the_claim(api, monkeypatc
     write(api)
     assert len(summary_calls(api)) == 1
     row = summary_row(api)
-    assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 1)
+    assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 0)  # our own failure: given back
 
 
 def test_a_failed_cost_log_does_not_lose_the_text(api, monkeypatch):
@@ -352,3 +352,66 @@ def test_a_spanish_text_with_a_gendered_form_is_not_saved_unrewritten(api, monke
     assert events[-2][1] == {"reason": "gender"}
     row = summary_row(api)
     assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 2)
+
+
+def unpaid():
+    return FakeReply(chunks=["Never sent"], fail_after=0)  # the provider fails before any token: nothing billed
+
+
+def test_an_unpaid_failure_gives_the_attempt_back(api):
+    """Final review I3 (owner): only a call that reached the model uses one of the three attempts."""
+    october(api)
+    api.reader.replies = [unpaid(), unpaid(), unpaid()]
+    for _ in range(3):
+        events = events_of(write(api))
+        assert events[-2][1] == {"reason": "error"} and events[-1][1] == {"saved": False}
+        row = summary_row(api)
+        assert (row["text"], row["started_at"], row["attempts"]) == (None, None, 0)
+    assert events_of(write(api))[-1][1] == {"saved": True}  # a fourth press is still allowed
+    assert summary_row(api)["attempts"] == 1
+
+
+def test_three_paid_failures_use_the_month_up_and_say_so(api):
+    october(api)
+    text = canned_summary()
+    api.reader.replies = [FakeReply(chunks=split_chunks(text), stop_reason="max_tokens") for _ in range(3)]
+    ends = [events_of(write(api))[-2][1] for _ in range(3)]
+    assert ends == [{"reason": "cut"}, {"reason": "cut"}, {"reason": "cut", "used_up": True}]
+    assert summary_row(api)["attempts"] == 3
+    shown = api.client.get("/api/insights", params={"lang": "en", "month": "2026-10", "tz": MX},
+                           headers=bearer(ANA)).json()["summary"]
+    assert shown["state"] == "used_up"
+
+
+def test_a_released_claim_never_goes_below_zero_and_only_its_own_gives_back(api):
+    october(api)
+    first, second = api.clock(), api.clock() + timedelta(seconds=400)
+    with api.db.connect() as conn:
+        assert repo.claim_summary(conn, ANA, OCTOBER, "en", first, 3)
+        assert repo.release_summary(conn, ANA, OCTOBER, first, True) == 0
+        assert repo.release_summary(conn, ANA, OCTOBER, first, True) is None  # not its claim any more
+        assert repo.claim_summary(conn, ANA, OCTOBER, "en", second, 3)
+        assert repo.release_summary(conn, ANA, OCTOBER, first, True) is None
+    assert summary_row(api)["attempts"] == 1
+
+
+def test_the_rewrite_keeps_the_paragraphs_and_is_checked_again(api, monkeypatch):
+    """Final review M1: paragraph by paragraph; the rewritten text goes through the same checks before it is saved."""
+    october(api)
+    fixed = SPANISH.replace("te sentiste cansada de no ver", "sentiste cansancio de no ver")
+    api.reader.replies = [FakeReply(chunks=split_chunks(SPANISH))]
+    api.reader.json_replies = [{"text": fixed.split("\n\n")[1]}]
+    events_of(write(api, lang="es"))
+    assert summary_row(api)["text"].count("\n\n") == 2
+    sent = [c for c in api.reader.calls if c["kind"] == "json"]
+    assert len(sent) == 1 and "<parrafo>Si una carta" in sent[0]["messages"][0]["content"]  # only that paragraph
+    # a rewrite that merges the paragraphs, or brings a marker, is not saved
+    api.reader.replies = [FakeReply(chunks=split_chunks(SPANISH))]
+    monkeypatch.setattr(summary, "rewrite_paragraphs", lambda *a, **k: fixed.replace("Varias", "[[step]] Varias"))
+    with api.db.connect() as conn:
+        conn.execute("DELETE FROM month_summaries")
+    events = events_of(write(api, lang="es"))
+    assert events[-2][1] == {"reason": "markers"} and summary_row(api)["text"] is None
+    monkeypatch.setattr(summary, "rewrite_paragraphs", lambda *a, **k: "Corto.")
+    api.reader.replies = [FakeReply(chunks=split_chunks(SPANISH))]
+    assert events_of(write(api, lang="es"))[-2][1] == {"reason": "length"}

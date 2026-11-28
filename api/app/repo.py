@@ -374,11 +374,16 @@ def save_summary(conn, user_id, month, text: str, model: str, prompt_version: st
                         (text, model, prompt_version, now, user_id, month)).fetchone() is not None
 
 
-def release_summary(conn, user_id, month, claim) -> None:
-    """A failed generation frees the month at once: it does not use the month's summary (spec §3.3). Only its own
-    claim: if a stale claim was taken over by a second generation, the first one's late failure leaves it alone."""
-    conn.execute("UPDATE month_summaries SET started_at = NULL WHERE user_id = %s AND month = %s AND text IS NULL"
-                 " AND started_at = %s", (user_id, month, claim))
+def release_summary(conn, user_id, month, claim, give_back: bool = False) -> int | None:
+    """A failed generation frees the month at once. Only its own claim: if a stale claim was taken over by a second
+    generation, the first one's late failure leaves it alone. `give_back`: the attempt did not reach the model (or the
+    text could not be saved), so it is not counted (never below 0; the same statement that clears the claim). The
+    attempts now, or None when the claim was not the caller's."""
+    row = conn.execute("UPDATE month_summaries SET started_at = NULL,"
+                       " attempts = CASE WHEN %s THEN GREATEST(attempts - 1, 0) ELSE attempts END"
+                       " WHERE user_id = %s AND month = %s AND text IS NULL AND started_at = %s RETURNING attempts",
+                       (give_back, user_id, month, claim)).fetchone()
+    return row["attempts"] if row else None
 
 
 def count_guard_event(conn, day, lang: str, group: str, source: str) -> None:

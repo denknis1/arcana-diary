@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS month_summaries (
     text           text CHECK (char_length(text) <= 4000),
     model          text,
     prompt_version text,
-    attempts       smallint NOT NULL DEFAULT 1 CHECK (attempts BETWEEN 1 AND 3),
+    attempts       smallint NOT NULL DEFAULT 1 CHECK (attempts BETWEEN 0 AND 3), -- 3 = config.SUMMARY_ATTEMPTS; 0: an unpaid attempt given back
     started_at     timestamptz,
     created_at     timestamptz,
     CONSTRAINT month_summaries_pkey PRIMARY KEY (user_id, month),

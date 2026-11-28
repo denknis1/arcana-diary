@@ -20,18 +20,21 @@ from datetime import date
 from typing import Iterator
 
 from app import journal, repo
+from app.config import SUMMARY_ATTEMPTS
 from app.db import DatabaseUnavailable
 from app.reader import check, rewrite
 from app.reader.engine import Chunk, Failed, run_stream
-from app.reader.flow import Detached, log_call, rewrite_section, sse
+from app.reader.flow import READER_MAX_TOKENS, Detached, call_reached, log_call, rewrite_sections, sse
 
 log = logging.getLogger("arcana.reader")
 
-SUMMARY_MAX_TOKENS = 2000  # as the card of the day: adaptive thinking shares it with the 180 words (review I1)
+SUMMARY_MAX_TOKENS = READER_MAX_TOKENS  # 4000: adaptive thinking shares it with the 180 words; 2000 was all spent on
+#                                         thinking in 2 of 8 Spanish months of the paid eval (empty text, a cut)
 SUMMARY_MIN_WORDS = 90   # the prompt asks for 120-180; outside this loose band the text is not kept (review I2)
 SUMMARY_MAX_WORDS = 240
 SUMMARY_MAX_CHARS = 4000  # the column's CHECK (migration 010); 180 words are about 1,100 characters
 MARKER = re.compile(r"\[\[|\]\]")
+PARAGRAPHS = re.compile(r"\n\s*\n")
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,11 @@ def failure(text: str, outcome, terms, lang: str) -> str | None:
         return outcome.reason
     if outcome is None or outcome.result.stop_reason == "max_tokens":
         return "cut"
+    return text_problem(text, terms, lang)
+
+
+def text_problem(text: str, terms, lang: str) -> str | None:
+    """The checks on the text itself: after the stream, and again on a rewritten text."""
     if not text:
         return "empty"
     if len(text) > SUMMARY_MAX_CHARS:
@@ -64,12 +72,34 @@ def failure(text: str, outcome, terms, lang: str) -> str | None:
     return None
 
 
-def release(ctx, job: SummaryJob) -> None:
+def release(ctx, job: SummaryJob, give_back: bool = False) -> bool:
+    """Frees the generation's own claim; `give_back`: the attempt was not paid (it never reached the model, or the
+    text could not be saved), so it does not count. True when the month has no attempts left."""
     try:
         with ctx.db.connect() as conn:
-            repo.release_summary(conn, job.user_id, job.first, job.claim)
+            attempts = repo.release_summary(conn, job.user_id, job.first, job.claim, give_back)
+        return attempts is not None and attempts >= SUMMARY_ATTEMPTS
     except DatabaseUnavailable:  # the claim frees itself after STREAM_CLAIM_STALE
         log.warning("summary claim not released: the database is unavailable")
+        return False
+
+
+def rewrite_paragraphs(ctx, lang: str, text: str, terms) -> str | None:
+    """The Spanish gender rewrite, paragraph by paragraph (the reader's helper takes one paragraph; a whole text would
+    come back as one block). The rewritten text, or None when a gendered paragraph could not be rewritten or the
+    paragraph count changed."""
+    parts = [p.strip() for p in PARAGRAPHS.split(text.strip())]
+    hits = rewrite.gendered({str(i): p for i, p in enumerate(parts)}, lang)
+    new = rewrite_sections(ctx, lang, {name: parts[int(name)] for name in hits}, terms)
+    if any(name not in new for name in hits):
+        return None
+    joined = "\n\n".join(new.get(str(i), p) for i, p in enumerate(parts))
+    return joined if len(PARAGRAPHS.split(joined)) == len(parts) else None
+
+
+def used_up(spent: bool) -> dict:
+    """The site learns at once that the month has no attempts left (the button is not shown again)."""
+    return {"used_up": True} if spent else {}
 
 
 def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
@@ -77,6 +107,7 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
     month = journal.month_key(job.first)
     yield sse("meta", {"month": month, "lang": job.lang, "replay": False, "prompt_version": prompt.version})
     saved = False
+    give_back = False  # the attempt did not reach the model, or the text could not be saved: it is not counted
     try:
         parts, outcome = [], None
         for item in run_stream(ctx.reader, prompt.text, job.messages, SUMMARY_MAX_TOKENS,
@@ -93,9 +124,11 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
         if reason is None:
             try:
                 if rewrite.gendered({"summary": text}, job.lang):
-                    rewritten = rewrite_section(ctx, job.lang, "summary", text, terms=terms)
+                    rewritten = rewrite_paragraphs(ctx, job.lang, text, terms)
                     if rewritten is None:
                         reason = "gender"  # a permanent text keeps no gendered form: not saved unrewritten (M-f)
+                    else:  # the same checks as after the stream, on the text that is going to be kept
+                        reason = text_problem(rewritten, terms, job.lang)
             except Exception:  # nothing after the stream may lose the finished text (as the reader, Fable I4)
                 log.exception("gender rewrite failed")
                 reason = "gender"
@@ -103,6 +136,7 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
             log.warning("summary length out of range: %s words", check.word_count(text))
         elif reason is None and not check.length_ok(rewritten or text, check.SUMMARY_WORDS):
             log.info("summary length outside the asked range: %s words", check.word_count(rewritten or text))
+        give_back = outcome is not None and not call_reached(outcome)
         if outcome is not None:  # its own transaction: the paid call is counted whatever happens to the text (M-a)
             try:
                 with ctx.db.connect() as conn:
@@ -111,6 +145,7 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
                 log.warning("summary call not logged: %s", type(exc).__name__)
         if reason is None:
             try:
+                give_back = True  # our own failure to save the text is not the person's attempt
                 with ctx.db.connect() as conn:
                     kept = repo.save_summary(conn, job.user_id, job.first, rewritten or text, ctx.reader.model,
                                              prompt.version, ctx.clock())
@@ -118,11 +153,11 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
                 reason = None if kept else "gone"  # the account was deleted meanwhile
             except DatabaseUnavailable as exc:
                 log.error("summary stream: not saved: %s", exc)
-                yield sse("error", {"reason": "db"})
+                yield sse("error", {"reason": "db", **used_up(release(ctx, job, True))})
                 return
         if reason is not None:
             log.warning("summary of %s not kept: %s", month, reason)
-            yield sse("fallback", {"reason": reason})
+            yield sse("fallback", {"reason": reason, **used_up(release(ctx, job, give_back))})
             yield sse("done", {"saved": False})
             return
         if rewritten:
@@ -130,7 +165,7 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
         yield sse("done", {"saved": True})
     finally:
         if not saved:
-            release(ctx, job)  # the month's summary is not used
+            release(ctx, job, give_back)  # the month's summary is not used (a no-op after an earlier release)
 
 
 def stream_summary(ctx, job: SummaryJob) -> Detached:

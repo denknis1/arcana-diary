@@ -254,6 +254,12 @@ def upper_cost(model: str, tokens_in, tokens_out, max_tokens: int | None) -> flo
     return cost
 
 
+def call_reached(outcome) -> bool:
+    """Whether the call may have reached the model and been billed (log_call's cost rule): a finished call, a
+    timeout, or a failure after text. A connection error or a provider 5xx before any token costs nothing."""
+    return getattr(outcome, "reason", None) == "timeout" or getattr(outcome, "after_text", True)
+
+
 def log_call(conn, ctx, reading_id, purpose: str, model: str, prompt_version: str | None, outcome,
              max_tokens: int | None = None) -> None:
     """One llm_calls row and one log line per model call (§5.4); never any text."""
@@ -262,8 +268,7 @@ def log_call(conn, ctx, reading_id, purpose: str, model: str, prompt_version: st
     tokens_out = result.tokens_out if result else None
     stop = result.stop_reason if result and result.stop_reason else getattr(outcome, "reason", None)
     category = result.refusal_category if result else None
-    reached = getattr(outcome, "reason", None) == "timeout" or getattr(outcome, "after_text", True)
-    cost = upper_cost(model, tokens_in, tokens_out, max_tokens if reached else None)
+    cost = upper_cost(model, tokens_in, tokens_out, max_tokens if call_reached(outcome) else None)
     repo.log_llm_call(conn, {"reading_id": reading_id, "purpose": purpose, "model": model,
                              "prompt_version": prompt_version, "ms_first_token": outcome.ms_first_token,
                              "ms_total": outcome.ms_total, "tokens_in": tokens_in, "tokens_out": tokens_out,
