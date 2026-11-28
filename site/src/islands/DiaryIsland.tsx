@@ -34,6 +34,7 @@ import { DiaryList } from '../components/ui/DiaryList';
 import { HelpLine } from '../components/ui/HelpLine';
 import { InsightsTeaser } from '../components/ui/InsightsTeaser';
 import { InsightsView } from '../components/ui/InsightsView';
+import { MonthSummary } from '../components/ui/MonthSummary';
 import { SignInBlock } from '../components/ui/SignInBlock';
 
 type Tab = 'readings' | 'daily' | 'insights';
@@ -188,7 +189,11 @@ export default function DiaryIsland({ lang, privacyHref, termsHref }: { lang: La
       ) : tab === 'daily' ? (
         <DailyCalendar key={view.round} lang={lang} api={journal} guest={false} tz={deviceTimeZone()} onSignedOut={() => void signedOut()} />
       ) : tab === 'insights' ? (
-        <InsightsView key={view.round} lang={lang} api={insights} diary={api} tz={deviceTimeZone()} onSignedOut={() => void signedOut()} />
+        <InsightsView key={view.round} lang={lang} api={insights} diary={api} tz={deviceTimeZone()} onSignedOut={() => void signedOut()}
+          summary={(data, reload) => (
+            <MonthSummary key={data.month} lang={lang} api={insights} insights={data} tz={deviceTimeZone()} reload={reload}
+              onSignedOut={() => void signedOut()} />
+          )} />
       ) : (
         <DiaryList key={view.round} lang={lang} api={api} onSignedOut={() => void signedOut()} />
       )}
