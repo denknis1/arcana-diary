@@ -530,16 +530,23 @@ SUMMARY_NEVER = {
            "«octubre»", "«ti mismo»", "«ti misma»", "«dispuesto»", "«dispuesta»", "«listo»", "«lista»",
            "«cansado»", "«cansada»", "«seguro»", "«segura»"),
 }
-SUMMARY_NEUTRAL = ("cerca de ti", "contigo", "qué te animas a elegir", "qué te gustaría elegir", "tienes ganas de …",
-                   "sientes cansancio", "lo tienes claro", "con calma")
-SUMMARY_QUESTIONS = {
-    "en": ("What would you like to give more room to next month?",
-           "What do you need next month to feel close to yourself?",
-           "Which choice would you like to make with more calm next month?"),
-    "es": ("¿A qué te gustaría darle más espacio el próximo mes?",
-           "¿Qué necesitas el próximo mes para sentirte cerca de ti?",
-           "¿Qué te animas a elegir con más calma el próximo mes?"),
+SUMMARY_NEUTRAL = ("cerca de ti", "contigo", "qué te gustaría elegir", "qué quieres elegir", "tienes ganas de …",
+                   "sientes cansancio", "con poca energía", "con mucho encima", "sin compañía", "lo ves claro",
+                   "con calma")
+# the review of 7f08e1d: no finished example sentence for Haiku to copy, and Mexican (not Spain) wording
+SUMMARY_NOT_SUGGESTED = ("qué te animas a elegir", "lo tienes claro")
+SUMMARY_COPY_RULE = {
+    "en": ("The lines below show the form only. Never copy their wording into the summary",
+           "a question copied from this prompt", "your own question, made from this month's own material",
+           '"in the month ahead", "from here", "next month", or no time words at all'),
+    "es": ("Las líneas de abajo muestran solo la forma. Nunca copies sus palabras en el resumen",
+           "una pregunta copiada de este mensaje", "tu propia pregunta, hecha con lo de este mes",
+           "«en el mes que empieza», «de aquí en adelante», «el próximo mes», o sin palabras de tiempo"),
 }
+# forms the Spanish list says never to write, in a sentence: the gender check catches each one
+SUMMARY_GENDERED_IN_A_SENTENCE = ("estás dispuesta", "te sientes cansada", "estás lista", "te sientes sola",
+                                  "estás agotada", "te sientes abrumada", "estás segura", "te sientes tranquila",
+                                  "estás perdido")
 
 
 @pytest.mark.parametrize("lang", ["en", "es"])
@@ -557,6 +564,17 @@ def test_summary_v2_lists_what_never_to_write(lang):
         assert phrase in text, phrase
 
 
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_summary_v2_gives_patterns_not_sentences_to_copy(lang):
+    """No finished example question (they all ended "next month?" and Haiku would end every summary with one)."""
+    import re
+    text = PROMPTS[("summary", lang)].text
+    for phrase in SUMMARY_COPY_RULE[lang]:
+        assert phrase in text, phrase
+    questions = re.findall(r'"[A-Z][^"]*\?"', text) if lang == "en" else re.findall(r"«¿[^»]*\?»", text)
+    assert questions == [], questions
+
+
 def test_summary_v2_neutral_spanish_examples_are_not_gendered():
     """The forms the Spanish prompt offers instead are ones the gender check leaves alone: a text written with them
     is kept without a rewrite (a failed rewrite loses the person's paid attempt)."""
@@ -565,16 +583,11 @@ def test_summary_v2_neutral_spanish_examples_are_not_gendered():
     for phrase in SUMMARY_NEUTRAL:
         assert f"«{phrase}»" in text, phrase
         assert find_reader_gender(phrase.replace(" …", " abrirte")) == [], phrase
+    for phrase in SUMMARY_NOT_SUGGESTED:
+        assert phrase not in text, phrase
+    for word in ("agotada", "abrumada", "sola", "cansada", "lista", "segura", "dispuesta"):
+        assert f"«{word}»" in text.split("## Reglas que nunca rompes")[0], word
+    for phrase in SUMMARY_GENDERED_IN_A_SENTENCE:
+        assert find_reader_gender(f"Este mes {phrase}.") == [phrase], phrase
     assert find_reader_gender("¿qué necesitas para sentirte cerca de ti misma o de ti mismo, y qué estás dispuesta "
                               "a elegir?") == ["ti misma", "ti mismo", "estás dispuesta"]  # sum-es-06, v1
-
-
-@pytest.mark.parametrize("lang", ["en", "es"])
-def test_summary_v2_example_questions_pass_the_checks(lang):
-    from app.reader.gender import find_reader_gender
-    text = PROMPTS[("summary", lang)].text
-    terms = check.live_terms(check.load_reader_terms(), lang)  # strict, as the summary
-    for question in SUMMARY_QUESTIONS[lang]:
-        assert question in text and question.endswith("?"), question
-        assert check.find_claims(question, terms, lang)[0] == [], question
-        assert lang == "en" or find_reader_gender(question) == [], question

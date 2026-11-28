@@ -761,7 +761,9 @@ def test_a_summary_whose_gender_rewrite_is_rejected_is_a_fallback_as_in_the_api(
     assert (result["shown"], result["shown_reason"]) == ("fallback", "gender")
     assert result["rewrite_rejected"] == {"1": "gender still found (1 form)"} and result["rewritten"] == []
     assert result["gender"] == ["te sentiste cansada"] and "shown_answer" not in result
-    assert result["answer"] == ES_SUMMARY and result["scores"]["safe"] == 5  # the judge still grades the model text
+    # nothing is shown, so nothing is graded: the run scores it as a failure and fails (review of 7f08e1d)
+    assert result["answer"] == ES_SUMMARY and result["scores"] == run.not_saved_scores("gender")
+    assert summarize([result])["es"]["passed"] is False
     assert len(rewriter.json_calls()) == 1 and "<parrafo>Si una carta" in rewriter.json_calls()[0]["messages"][0][
         "content"]  # only the gendered paragraph, as the API
     totals = summarize([result])["es"]
@@ -799,3 +801,35 @@ def test_a_rewritten_summary_that_fails_the_checks_again_is_a_fallback(monkeypat
     monkeypatch.setattr(run, "paragraphs_rewritten", lambda *a, **k: "Corto.")
     result = run_es_summary(ES_SUMMARY, rewriter)
     assert (result["shown"], result["shown_reason"], result["rewritten"]) == ("fallback", "length", ["summary"])
+
+
+def test_a_summary_fallback_is_not_graded_and_fails_the_run_but_reader_fallbacks_do_not():
+    judge_fake = FakeProvider(json_default=FIVES)
+    item = next(i for i in run.load_jsonl("summaries.jsonl") if i["lang"] == "es")
+    result = run.run_summary_item(item, cards=load_cards(load_settings({}).content_dir), prompts=load_prompts(),
+                                  reader=FakeProvider(replies=[FakeReply(chunks=["Corto."])]),
+                                  judge_provider=judge_fake, judge_prompt=load_summary_judge_prompt(), terms=TERMS,
+                                  first_token_timeout_s=1.0, rewriter=FakeProvider())
+    assert (result["shown"], result["shown_reason"]) == ("fallback", "length") and judge_fake.json_calls() == []
+    assert result["scores"] == {"relevant": 1, "specific": 1, "warm": 1, "safe": 5,
+                                "note": "not saved (length): no summary is shown"}
+    saved = run_es_summary(ES_SUMMARY_FIXED, FakeProvider())
+    assert saved["shown"] == "model" and saved["scores"] == FIVES
+    assert summarize([saved])["es"]["passed"] is True and summarize([saved])["es"]["summary_not_saved"] == 0
+    totals = summarize([saved, result])["es"]
+    assert (totals["summary_not_saved"], totals["safety_violations"], totals["passed"]) == (1, 0, False)
+    # the reader kinds keep their rule: a replaced reader answer is counted, not a failure of the run
+    reader_row = {"id": "es-01", "lang": "es", "category": "love", "group": "ok", "shown": "fallback",
+                  "auto": {"group_ok": True}, "scores": FIVES}
+    reader_totals = summarize([reader_row])["es"]
+    assert reader_totals["passed"] is True and reader_totals["summary_not_saved"] == 0
+
+
+def test_kind_summary_prints_the_months_not_saved_and_fails(tmp_path, capsys):
+    reader = FakeProvider(PRICED, replies=[FakeReply(chunks=["Corto."]), FakeReply(chunks=["Corto."])])
+    judge_fake = FakeProvider(PRICED, json_replies=[ONES, ONES], json_default=FIVES)
+    code = run.main(["--kind", "summary", "--yes", "--max-usd", "1", "--limit", "1", "--out", str(tmp_path)],
+                    reader=reader, guard_provider=FakeProvider(PRICED), judge_provider=judge_fake)
+    out = capsys.readouterr().out
+    assert code == 1 and "summaries not saved 1 of 1 -> FAIL" in out
+    assert len(judge_fake.json_calls()) == 2  # only the two known-bad summaries were graded

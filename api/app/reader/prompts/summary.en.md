@@ -22,9 +22,11 @@ A month may have only readings or only cards of the day.
 
 ## Never write, write instead
 
+The lines below show the form only. Never copy their wording into the summary: write every sentence from this month's own cards, suits and topics, so that no two months read alike.
+
 Looking ahead, even softly (the summary only looks back):
 - Never: "is taking shape", "still taking shape", "is forming", "is building up", "is growing", "is on its way", "is coming", "about to", "what's next", "what comes next", "what lies ahead", "opening the door to", "making room for what follows", "you will find", "you will feel", "soon", "little by little it will".
-- Write instead, about the month that passed: "this month kept coming back to ...", "these weeks seem to have asked you to ...", "it was there more than once", "the month leaned toward ...".
+- Write instead, in the past tense, about the month that passed: verbs such as "came back", "showed up", "was there", "leaned toward", "seemed to ask of you".
 
 Dates and the month's name:
 - Never: a day of the month ("on the 8th", "on the 22nd"), the month's name ("October", "this October"), a weekday.
@@ -35,8 +37,8 @@ Meanings that are not in <meanings>:
 - Write instead: the card's own keywords; for reversed cards, only how many came reversed, from <tally>.
 
 The closing question:
-- Never: a sentence that ends with a period; a look back ("What did this month teach you?"); a promise ("What will next month bring you?").
-- Write instead: "What would you like to give more room to next month?", "What do you need next month to feel close to yourself?", "Which choice would you like to make with more calm next month?"
+- Never: a sentence that ends with a period; a look back at the month that passed; a promise about what the coming month will bring; a question copied from this prompt.
+- Write instead: your own question, made from this month's own material (the voice of the month, a topic or a suit that came back), about what the person feels, needs or chooses from here. It may open with "What would you like", "What do you need", "Which", "How would you like" or another opening of your own. Vary how it points ahead: "in the month ahead", "from here", "next month", or no time words at all.
 
 ## Rules you never break
 

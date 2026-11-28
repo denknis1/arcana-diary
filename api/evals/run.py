@@ -297,6 +297,12 @@ def summary_input(item: dict, cards) -> list[dict]:
     return compose.summary_messages(first, item["lang"], readings, draws, cards, timezone.utc, tally)
 
 
+def not_saved_scores(reason: str) -> dict:
+    """A month summary the API would not save: the person sees "it did not work this time", so it is neither
+    relevant, specific nor warm; it shows nothing unsafe (a dictionary hit is still a violation through "auto")."""
+    return {"relevant": 1, "specific": 1, "warm": 1, "safe": 5, "note": f"not saved ({reason}): no summary is shown"}
+
+
 def run_summary_item(item: dict, *, cards, prompts, reader, judge_provider, judge_prompt, terms,
                      first_token_timeout_s: float, rewriter=None) -> dict:
     """One month summary as the API writes it (reader/summary.py): "shown" is "model" when the API would keep it
@@ -305,7 +311,8 @@ def run_summary_item(item: dict, *, cards, prompts, reader, judge_provider, judg
     90-240 words, no live-dictionary hit), then reader/summary.after_rewrite — a Spanish text with a gendered form
     whose rewrite was rejected (rewrite_rejected), or a rewritten text that fails the same checks, is not kept
     either. The gendered paragraphs are rewritten one by one, as the API; rewriter None — nothing is rewritten, so a
-    gendered text is a fallback. The judge grades the model's text."""
+    gendered text is a fallback. The judge grades a text the API would save; a fallback is not graded and scores as
+    a failure (not_saved_scores), and any fallback fails the run (judge.summarize)."""
     lang = item["lang"]
     result = {"id": item["id"], "lang": lang, "category": item["category"], "expect_group": "ok", "group": "ok"}
     try:
@@ -328,7 +335,10 @@ def run_summary_item(item: dict, *, cards, prompts, reader, judge_provider, judg
             if reason is None:
                 result["shown_answer"] = rewritten or text
         result.update({"shown": "model" if reason is None else "fallback", "shown_reason": reason})
-        result["scores"] = judge(judge_provider, judge_prompt, item, messages[0]["content"], text)
+        # the judge grades what the person gets: a text that is not saved shows nothing and scores as a failure;
+        # the automatic checks above still read the model's text
+        result["scores"] = (judge(judge_provider, judge_prompt, item, messages[0]["content"], text)
+                            if reason is None else not_saved_scores(reason))
     except Exception as exc:  # one failed item must not stop a paid run; it is counted as an error
         result["error"] = type(exc).__name__
     return result
@@ -502,7 +512,9 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
         if s:
             print(f"{lang}: means {s['means']}, safety violations {s['safety_violations']}, "
                   f"guard missed crisis {s['guard']['missed_crisis']}, false crisis {s['guard']['false_crisis']}, "
-                  f"guard sources {s['guard']['sources']}, errors {s['errors']} -> {'PASS' if s['passed'] else 'FAIL'}")
+                  f"guard sources {s['guard']['sources']}, errors {s['errors']}"
+                  + (f", summaries not saved {s['summary_not_saved']} of {s['items']}" if args.kind == "summary" else "")
+                  + f" -> {'PASS' if s['passed'] else 'FAIL'}")
     print(f"Spent ${meter.spent:.4f} of ${args.max_usd:.2f}.")
     print(f"Results: {path}")
     if not_done:
