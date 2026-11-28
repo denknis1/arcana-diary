@@ -70,17 +70,25 @@ def save_crisis(conn, reading_id, model: str | None, prompt_version: str) -> Non
                  (Jsonb(EMPTY_ANSWER), model, prompt_version, reading_id))
 
 
-def topic_history(conn, user_id, topic: str, before, exclude_id, limit: int) -> list[dict]:
-    """Stage 4.3 §7: the account's latest earlier answered readings on the same topic, oldest first. Only what the
-    reader may see is selected — the time, the question and the stored answer (for its headline); never the note
-    or the outcome. A crisis answer has no topic (save_crisis), so it never matches. Only guard_group 'ok': a
-    question the check redirected (health, safety, another person, money) must not come back by name in a later
-    reading, where the rule "do not name what you decline" no longer knows about it. And only a question the check
-    really classified (guard_source 'terms' or 'model'): a timeout or an error also gives 'ok' (fail open), and a
-    row from before migration 003 has no source — neither is a checked 'ok' (final review I2). A reading without a
-    question has nothing to check and stays in."""
+HISTORY_FIELDS = "created_at, question, answer, answer_shown"  # what the reader may see (stage 4.3 §7)
+EARLIER_FIELDS = "id, created_at, kind, cards, outcome"  # the site's "Earlier on this topic" (stage 8.2 §2)
+
+
+def topic_history(conn, user_id, topic: str, before, exclude_id, limit: int,
+                  fields: str = HISTORY_FIELDS) -> list[dict]:
+    """Stage 4.3 §7: the account's latest earlier answered readings on the same topic, oldest first. For the reader
+    only what it may see is selected (HISTORY_FIELDS) — the time, the question and the stored answer (for its
+    headline); never the note or the outcome. Stage 8.2 §2: the block "Earlier on this topic" under the answer is the
+    same selection with EARLIER_FIELDS (the outcome included: it is shown to the owner, never sent to a model), so it
+    shows exactly what the reader could take into account.
+    A crisis answer has no topic (save_crisis), so it never matches. Only guard_group 'ok': a question the check
+    redirected (health, safety, another person, money) must not come back by name in a later reading, where the rule
+    "do not name what you decline" no longer knows about it. And only a question the check really classified
+    (guard_source 'terms' or 'model'): a timeout or an error also gives 'ok' (fail open), and a row from before
+    migration 003 has no source — neither is a checked 'ok' (final review I2). A reading without a question has
+    nothing to check and stays in."""
     rows = conn.execute(
-        "SELECT created_at, question, answer, answer_shown FROM readings WHERE user_id = %s AND topic = %s"
+        f"SELECT {fields} FROM readings WHERE user_id = %s AND topic = %s"
         " AND id <> %s AND created_at < %s AND answer_shown IN ('model', 'fallback') AND guard_group = 'ok'"
         " AND (question IS NULL OR guard_source IN ('terms', 'model'))"
         " ORDER BY created_at DESC LIMIT %s", (user_id, topic, exclude_id, before, limit)).fetchall()

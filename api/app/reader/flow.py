@@ -20,7 +20,7 @@ from typing import Iterator
 
 from app import repo
 from app.cards import label
-from app.config import FOLLOWUP_ATTEMPTS, FOLLOWUP_LIMIT, HISTORY_LIMIT, RETRY_LIMIT, cost_usd
+from app.config import EARLIER_LIMIT, FOLLOWUP_ATTEMPTS, FOLLOWUP_LIMIT, HISTORY_LIMIT, RETRY_LIMIT, cost_usd
 from app.db import DatabaseUnavailable
 from app.reader import check, compose, rewrite
 from app.reader.engine import Chunk, run_stream
@@ -145,6 +145,34 @@ def load_history(ctx, reading: dict) -> list[dict]:
         return []
     with ctx.db.connect() as conn:
         return reader_history(conn, reading)
+
+
+def earlier_readings(ctx, conn, reading: dict) -> list[dict]:
+    """Stage 8.2 §2: "Earlier on this topic" — up to EARLIER_LIMIT earlier readings of the account on the reading's
+    topic, newest first, chosen by the reader's own selection (repo.topic_history), so the block shows exactly what
+    the reader could take into account. Each with its date, kind, cards (names in the reading's language) and the
+    owner's own mark; for the site only, never for a model. [] when the reading cannot have a history."""
+    if not has_history(reading):
+        return []
+    rows = repo.topic_history(conn, reading["user_id"], reading["topic"], reading["created_at"], reading["id"],
+                              EARLIER_LIMIT, repo.EARLIER_FIELDS)
+    lang = reading["lang"]
+    return [{"id": str(row["id"]), "created_at": row["created_at"], "kind": row["kind"],
+             "cards": [{**card, "name": ctx.cards.name(card["card_id"], lang)} for card in row["cards"]],
+             "outcome": row["outcome"]} for row in reversed(rows)]
+
+
+def load_earlier(ctx, reading: dict) -> list[dict]:
+    """earlier_readings in a connection of its own, opened only when there can be a history. The block is an extra:
+    a database that fails here gives no block, never an error for a reading that is already made."""
+    if not has_history(reading):
+        return []
+    try:
+        with ctx.db.connect() as conn:
+            return earlier_readings(ctx, conn, reading)
+    except DatabaseUnavailable as exc:
+        log.warning("earlier readings not loaded: %s", exc)
+        return []
 
 
 def followup_text(followup: dict) -> str | None:

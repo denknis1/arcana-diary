@@ -67,8 +67,8 @@ def load_reading(ctx, reading_id) -> dict | None:
 
 def repeat_answer(ctx, reading: dict, quota, quota_used: int, new_guest):
     """Stage 4.5 §5: the reading this owner already made with the request's number, as its first answer was."""
-    return respond(201, {**flow.reading_view(ctx, reading, owner=True), "remaining": max(quota.limit - quota_used, 0)},
-                   new_guest)
+    return respond(201, {**flow.reading_view(ctx, reading, owner=True), "earlier": flow.load_earlier(ctx, reading),
+                         "remaining": max(quota.limit - quota_used, 0)}, new_guest)
 
 
 @router.post("/readings")
@@ -175,7 +175,9 @@ def create_reading(body: ReadingIn, request: Request):
             return respond(409, {"reason": "request_id"}, new_guest)
         return repeat_answer(ctx, earlier, quota, quota_used, new_guest)
     view = flow.reading_view(ctx, reading, owner=True)
-    return respond(201, {**view, "remaining": quota.limit - count}, new_guest)
+    # stage 8.2 §2: the owner's earlier readings on this topic, for the block under the answer
+    return respond(201, {**view, "earlier": flow.load_earlier(ctx, reading), "remaining": quota.limit - count},
+                   new_guest)
 
 
 @router.get("/readings/{reading_id}")
@@ -193,7 +195,10 @@ def get_reading(reading_id: uuid.UUID, request: Request, tz: str | None = None):
             return not_found()
         crisis = flow.crisis_answer(ctx, reading["lang"], country_hint(ctx, request), tz, False)
         return respond(200, {**flow.full_view(ctx, reading, followups, owner, ctx.clock()), **crisis})
-    return respond(200, flow.full_view(ctx, reading, followups, owner, ctx.clock()))
+    view = flow.full_view(ctx, reading, followups, owner, ctx.clock())
+    if owner:  # stage 8.2 §2: the block under the answer, for its owner only
+        view["earlier"] = flow.load_earlier(ctx, reading)
+    return respond(200, view)
 
 
 @router.get("/readings/{reading_id}/stream")
