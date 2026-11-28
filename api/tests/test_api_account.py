@@ -331,3 +331,34 @@ def test_deleting_the_account_takes_its_cards_marks_and_reminders(api):
     assert count(api, "SELECT count(*) AS n FROM daily_draws WHERE user_id = %s", BEN) == 1
     assert count(api, "SELECT count(*) AS n FROM push_subscriptions WHERE user_id = %s", BEN) == 1
     assert "Private line." not in dump_tables(api.db)
+
+
+# --- stage 8.2: the month summaries are in the export and go with the account ---
+from app import repo  # noqa: E402
+
+
+def add_summary(api, user, month=date(2026, 10, 1), text="My October.", written=True):
+    with api.db.connect() as conn:
+        repo.claim_summary(conn, user, month, "en", api.clock(), 3)
+        if written:
+            repo.save_summary(conn, user, month, text, "fake-reader", "summary.en.v1", api.clock())
+
+
+def test_the_export_has_the_written_month_summaries(api):
+    add_summary(api, ANA)
+    add_summary(api, ANA, month=date(2026, 11, 1), written=False)  # being written: no text yet, not exported
+    add_summary(api, BEN, text="Ben's month.")
+    response = api.client.get("/api/account/export", headers=bearer(ANA))
+    assert response.json()["month_summaries"] == [{"month": "2026-10", "lang": "en", "text": "My October.",
+                                                   "created_at": "2026-11-20T18:00:00+00:00"}]
+    assert "Ben's month." not in response.text
+
+
+def test_deleting_the_account_takes_its_month_summaries(api):
+    add_summary(api, ANA, text="SUMMARY-8d4")
+    add_summary(api, ANA, month=date(2026, 11, 1), written=False)
+    add_summary(api, BEN)
+    assert delete_account(api, confirm="DELETE").status_code == 200
+    assert count(api, "SELECT count(*) AS n FROM month_summaries WHERE user_id = %s", ANA) == 0
+    assert count(api, "SELECT count(*) AS n FROM month_summaries WHERE user_id = %s", BEN) == 1
+    assert "SUMMARY-8d4" not in dump_tables(api.db)

@@ -149,6 +149,12 @@ def export_push(conn, user_id) -> list[dict]:
                         " WHERE user_id = %s ORDER BY created_at", (user_id,)).fetchall()
 
 
+def export_summaries(conn, user_id) -> list[dict]:
+    """Stage 8.2: the account's written month summaries, oldest first (a month still being written has no text)."""
+    return conn.execute("SELECT month, lang, text, created_at FROM month_summaries WHERE user_id = %s"
+                        " AND text IS NOT NULL ORDER BY month", (user_id,)).fetchall()
+
+
 def waitlist_entry(conn, user_id, email: str | None) -> dict | None:
     return conn.execute("SELECT email, lang, created_at FROM plus_waitlist WHERE user_id = %s OR email = %s"
                         " ORDER BY created_at LIMIT 1", (user_id, email)).fetchone()
@@ -177,8 +183,8 @@ def lock_account(conn, user_id) -> None:
 
 def delete_account(conn, user_id, email: str | None, now) -> dict[str, int]:
     """§8: everything of the account at once — its readings (their follow-ups and claim tokens go with them), the
-    profile, its cards of the day with their marks and notes and its browser reminders (stage 8.1), the Plus
-    waitlist entry and, where the database has Supabase's auth schema, the Supabase user itself;
+    profile, its cards of the day with their marks and notes and its browser reminders (stage 8.1), its month
+    summaries (stage 8.2), the Plus waitlist entry and, where the database has Supabase's auth schema, the Supabase user itself;
     the id goes into deleted_accounts so a still-valid token cannot write again. llm_calls stay (no text); the
     account's day counter in usage (a number) expires with the other counters."""
     lock_account(conn, user_id)
@@ -190,6 +196,7 @@ def delete_account(conn, user_id, email: str | None, now) -> dict[str, int]:
         "profiles": conn.execute("DELETE FROM profiles WHERE user_id = %s", (user_id,)).rowcount,
         "daily_draws": conn.execute("DELETE FROM daily_draws WHERE user_id = %s", (user_id,)).rowcount,
         "push_subscriptions": conn.execute("DELETE FROM push_subscriptions WHERE user_id = %s", (user_id,)).rowcount,
+        "month_summaries": conn.execute("DELETE FROM month_summaries WHERE user_id = %s", (user_id,)).rowcount,
         "plus_waitlist": conn.execute("DELETE FROM plus_waitlist WHERE user_id = %s OR email = %s",
                                       (user_id, email)).rowcount,
     }

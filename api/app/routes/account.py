@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 
-from app import account_repo, limits
+from app import account_repo, journal, limits
 from app.context import get_ctx
 from app.reader import flow
 from app.routes.common import respond, sign_in_required, viewer
@@ -99,10 +99,13 @@ def export_account(request: Request):
         waitlist = account_repo.waitlist_entry(conn, who.user.id, who.user.email)
         daily_cards = account_repo.export_daily(conn, who.user.id)
         subscriptions = account_repo.export_push(conn, who.user.id)
+        summaries = account_repo.export_summaries(conn, who.user.id)
     payload = {"exported_at": now, "account": account_view(who.user, profile),
                "readings": [export_reading(ctx, reading, followups) for reading, followups in entries],
                "daily_cards": [export_daily_card(ctx, row) for row in daily_cards],
                "push_subscriptions": [export_subscription(row) for row in subscriptions],
+               "month_summaries": [{"month": journal.month_key(row["month"]), "lang": row["lang"], "text": row["text"],
+                                    "created_at": row["created_at"]} for row in summaries],
                "plus_waitlist": waitlist}
     response = respond(200, payload)
     response.headers["Content-Disposition"] = f'attachment; filename="arcana-diary-{now.date().isoformat()}.json"'

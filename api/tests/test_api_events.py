@@ -35,6 +35,12 @@ VALID = [
     {"name": "daily_calendar_view", "lang": "es", "params": {"signed_in": True}},
     {"name": "push_enabled", "tool": "daily", "lang": "en", "params": {}},
     {"name": "push_click", "lang": "es", "params": {}},
+    # stage 8.2 §5
+    {"name": "insights_view", "lang": "en", "params": {"signed_in": True}},
+    {"name": "insights_view", "lang": "es", "params": {"signed_in": False}},
+    {"name": "summary_create", "lang": "es", "params": {}},
+    {"name": "earlier_open", "tool": "love", "lang": "en", "params": {}},
+    {"name": "earlier_signin_click", "tool": "love", "lang": "es", "params": {}},
 ]
 
 INVALID = [
@@ -65,6 +71,14 @@ INVALID = [
     ({"name": "push_enabled", "lang": "en"}, "tool"),
     ({"name": "push_enabled", "tool": "love", "lang": "en"}, "tool"),
     ({"name": "push_click", "lang": "en", "params": {"card": "major-18-moon"}}, "params.card"),
+    # stage 8.2: never the summary's text, a month or a mark
+    ({"name": "insights_view", "lang": "en", "params": {}}, "params.signed_in"),
+    ({"name": "insights_view", "tool": "daily", "lang": "en", "params": {"signed_in": True}}, "tool"),
+    ({"name": "summary_create", "lang": "en", "params": {"text": "My month."}}, "params.text"),
+    ({"name": "summary_create", "lang": "en", "params": {"month": "2026-11"}}, "params.month"),
+    ({"name": "earlier_open", "tool": "love", "lang": "en", "params": {"reading": "abc"}}, "params.reading"),
+    ({"name": "earlier_signin_click", "tool": "love", "lang": "en", "params": {"card": "major-18-moon"}}, "params.card"),
+    ({"name": "earlier_open", "lang": "en", "params": {}}, "tool"),
 ]
 
 

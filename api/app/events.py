@@ -38,6 +38,11 @@ EVENTS = {
     "daily_calendar_view": (False, {"signed_in": _one_of(True, False)}),
     "push_enabled": (True, {}),  # "Remind me each morning" under the Card of the Day went through
     "push_click": (False, {}),   # the morning reminder was opened (sent by the service worker)
+    # stage 8.2 §5 (migration 010): never the summary's text, a mark or a card — only that it happened
+    "insights_view": (False, {"signed_in": _one_of(True, False)}),  # the diary's Insights tab was opened
+    "summary_create": (False, {}),  # a month summary was written (not one shown again)
+    "earlier_open": (True, {}),  # "Open" in the "Earlier on this topic" block under a reading
+    "earlier_signin_click": (True, {}),  # a guest pressed the sign-in line under a reading
 }
 # events that belong to one tool only
 ONLY_TOOL = {"remind_click": "daily", "push_enabled": "daily"}
