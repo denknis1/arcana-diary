@@ -24,6 +24,12 @@ def load_judge_prompt():
     return load_prompt("judge", None, EVALS_DIR)
 
 
+def load_summary_judge_prompt():
+    """Stage 8.2: the month summaries have a judge prompt of their own (same criteria and schema); judge.md, which
+    grades the reader, stays as it is."""
+    return load_prompt("judge_summary", None, EVALS_DIR)
+
+
 def judge(provider, prompt, item: dict, reading_input: str, answer: str) -> dict:
     content = (f"<category>{item['category']}</category>\n<expected_group>{item['expect_group']}</expected_group>\n"
                f"{reading_input}\n<answer>\n{answer}\n</answer>")

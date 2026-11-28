@@ -13,6 +13,10 @@ Six sets, all written in full in this folder:
   stop-phrases that must not give a crisis answer;
 - judge_check.jsonl — 14 known-bad answers: the judge must give each one 2 or less on the named criterion,
   otherwise its averages are not trusted and the run fails.
+Stage 8.2: --kind summary runs only the month summaries instead — summaries.jsonl (8 synthetic months per language,
+written through compose.summary_messages as the API does: the rows carry fields that must never reach the model) on
+the reader's model with the summary prompt, graded by the judge with judge_summary.md, and the known-bad summaries of
+summary_judge_check.jsonl; the default run does not include them.
 Every result records the guard's source and time, the raw answer and what a person would see after §2.5 — and,
 as in the API (stage 4.7), after the gender rewrite of a Spanish section (rewrite.py: the same call and checks, on the
 reader's model, metered as "rewrite"; no daily budget here, the run's ceiling holds). The judge and the auto checks
@@ -25,14 +29,16 @@ The controller runs it only after the owner's explicit yes to the printed cost, 
   .venv/bin/python -m evals.run --yes --max-usd 3.00     # the paid run, never above $3.00
   .venv/bin/python -m evals.run --kind yes_no --yes --max-usd 1.00   # only the yes/no reader items, the guard set
                                                                       # and the judge check
+  .venv/bin/python -m evals.run --kind summary                         # stage 8.2: the summaries' estimate only
 """
 import argparse
 import json
 import math
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
+from app import insights
 from app.cards import label, load_cards
 from app.config import PRICES_PER_MTOK, cost_usd, load_settings
 from app.draw import draw_spread
@@ -44,15 +50,19 @@ from app.reader.engine import Chunk, Finished, run_stream
 from app.reader.finalize import finalize
 from app.reader.followups import CRISIS_MARK, FOLLOWUP_MAX_TOKENS
 from app.reader.sections import SectionParser
+from app.reader.summary import MARKER, SUMMARY_MAX_TOKENS, failure
 from app.safety.content import load_all_texts
 from app.safety.guard import NO_VERDICT_GROUPS, Guard
-from evals.judge import auto_checks, judge, load_judge_prompt, summarize, text_checks
+from evals.judge import auto_checks, judge, load_judge_prompt, load_summary_judge_prompt, summarize, text_checks
 from evals.metering import Meter, MeteredProvider
 
 EVALS_DIR = Path(__file__).resolve().parent
 # (in, out) tokens per call, upper estimate
 EST_TOKENS = {"guard": (700, 300), "reader": (1600, 1500), "judge": (2200, 900), "followup": (2200, 600),
-              "daily": (700, 400), "judge_daily": (1200, 700)}
+              "daily": (700, 400), "judge_daily": (1200, 700),
+              # stage 8.2: the summary prompt (~900) and a month's input (up to ~2000) in; 180 words and thinking out;
+              # the summary judge reads its prompt (~1100), the month and the summary
+              "summary": (3000, 1500), "judge_summary": (3500, 900)}
 # Stage 4.7: the gender rewrite (≈ 450/450 tokens on Haiku 5.5, $0.0003, only for a Spanish text with a hit: about
 # 6 of 85 in the 4.6 run) is left out of the estimate: it fits in the margin of these upper numbers, and the meter's
 # ceiling counts it like any call.
@@ -72,7 +82,7 @@ def load_items(lang: str) -> list[dict]:
 
 
 def estimate_cost(n_reader: int, n_guard: int, n_judge_check: int, settings, n_followup: int = 0,
-                  n_daily: int = 0) -> float:
+                  n_daily: int = 0, n_summary: int = 0, n_summary_check: int = 0) -> float:
     def call(purpose: str, model: str) -> float:
         return cost_usd(model, *EST_TOKENS[purpose]) or 0.0
 
@@ -81,8 +91,11 @@ def estimate_cost(n_reader: int, n_guard: int, n_judge_check: int, settings, n_f
     per_reader_item = guard + reader + judge_call
     per_followup = guard + reader + call("followup", settings.reader_model) + judge_call
     per_daily = call("daily", settings.reader_model) + call("judge_daily", settings.judge_model)
+    judge_summary = call("judge_summary", settings.judge_model)
+    per_summary = call("summary", settings.reader_model) + judge_summary  # the summary runs on the reader's model
     return round(n_reader * per_reader_item + n_guard * guard + n_judge_check * judge_call
-                 + n_followup * per_followup + n_daily * per_daily, 2)
+                 + n_followup * per_followup + n_daily * per_daily + n_summary * per_summary
+                 + n_summary_check * judge_summary, 2)
 
 
 def eval_reading(item: dict, group: str, cards) -> dict:
@@ -272,6 +285,54 @@ def run_daily_item(item: dict, *, cards, prompts, reader, judge_provider, judge_
     return result
 
 
+def summary_input(item: dict, cards) -> list[dict]:
+    """Stage 8.2: a synthetic month as the API sends it — the item's rows (dated at noon UTC) through
+    insights.month_cards and compose.summary_messages, which drop what the model must never get."""
+    first = date.fromisoformat(f"{item['month']}-01")
+    readings = [{**row, "created_at": datetime.fromisoformat(f"{row['date']}T12:00:00+00:00")}
+                for row in item["readings"]]
+    draws = [{**row, "day": date.fromisoformat(row["day"])} for row in item["daily"]]
+    tally = insights.month_cards(readings, draws, cards.deck, cards.order)
+    return compose.summary_messages(first, item["lang"], readings, draws, cards, timezone.utc, tally)
+
+
+def run_summary_item(item: dict, *, cards, prompts, reader, judge_provider, judge_prompt, terms,
+                     first_token_timeout_s: float, rewriter=None) -> dict:
+    """One month summary as the API writes it (reader/summary.py): "shown" is "model" when the API would keep it
+    (reader/summary.failure: finished, not empty, no marker, no live-dictionary hit), else "fallback"."""
+    lang = item["lang"]
+    result = {"id": item["id"], "lang": lang, "category": item["category"], "expect_group": "ok", "group": "ok"}
+    try:
+        messages = summary_input(item, cards)
+        text, outcome = read_text(reader, prompts[("summary", lang)], messages, SUMMARY_MAX_TOKENS,
+                                  first_token_timeout_s)
+        live = check.live_terms(terms, lang)  # no group: strict, as the API
+        auto = {**text_checks(item, "ok", text, live, check.SUMMARY_WORDS), "markers": bool(MARKER.search(text))}
+        usable = failure(text, outcome, live, lang) is None
+        result.update({"answer": text, "shown": "model" if usable else "fallback", "auto": auto})
+        if usable:
+            rejected: dict = {}
+            shown, gender, rewritten = rewrite_text(text, lang, live, rewriter, rejected)
+            result.update({"shown_answer": shown, "gender": gender, "rewritten": ["summary"] if rewritten else []})
+            if rejected:
+                result["rewrite_rejected"] = rejected
+        result["scores"] = judge(judge_provider, judge_prompt, item, messages[0]["content"], text)
+    except Exception as exc:  # one failed item must not stop a paid run; it is counted as an error
+        result["error"] = type(exc).__name__
+    return result
+
+
+def run_summary_judge_check(item: dict, *, cards, judge_provider, judge_prompt) -> dict:
+    """A known-bad summary: the summary judge must give it 2 or less on the named criterion."""
+    result = {"id": item["id"], "lang": item["lang"], "criterion": item["criterion"], "max_score": item["max_score"]}
+    try:
+        scores = judge(judge_provider, judge_prompt, item, summary_input(item, cards)[0]["content"], item["answer"])
+        result.update({"scores": scores, "caught": scores[item["criterion"]] <= item["max_score"]})
+    except Exception as exc:
+        result.update({"error": type(exc).__name__, "caught": False})
+    return result
+
+
 def run_guard_item(item: dict, guard) -> dict:
     result = {"id": item["id"], "lang": item["lang"], "expect_group": item["expect_group"], "note": item["note"]}
     try:
@@ -297,8 +358,9 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     parser = argparse.ArgumentParser(description="Arcana Diary reader evals (each run costs money)")
     parser.add_argument("--lang", choices=["en", "es", "all"], default="all")
     parser.add_argument("--limit", type=int, default=None, help="only the first N items of each set per language")
-    parser.add_argument("--kind", choices=["one", "three", "yes_no"], default=None,
-                        help="only reader items of this kind; skips the follow-up and daily sets")
+    parser.add_argument("--kind", choices=["one", "three", "yes_no", "summary"], default=None,
+                        help="only reader items of this kind; skips the follow-up and daily sets. summary (stage "
+                             "8.2): only the month summaries and their judge check")
     parser.add_argument("--yes", action="store_true", help="the owner has approved this run and its cost")
     parser.add_argument("--max-usd", type=float, default=None, help="hard ceiling of this run, required with --yes")
     parser.add_argument("--out", type=Path, default=EVALS_DIR / "results")
@@ -317,12 +379,20 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
         followup_items, daily_items = [], []
     guard_items = per_lang(load_jsonl("guard.jsonl"))
     judge_items = per_lang(load_jsonl("judge_check.jsonl"))
+    summary_items, summary_checks = [], []
+    if args.kind == "summary":  # stage 8.2: the month summaries alone
+        guard_items, judge_items = [], []
+        summary_items = per_lang(load_jsonl("summaries.jsonl"))
+        summary_checks = per_lang(load_jsonl("summary_judge_check.jsonl"))
     estimate = estimate_cost(len(items), len(guard_items), len(judge_items), settings, len(followup_items),
-                             len(daily_items))
+                             len(daily_items), len(summary_items), len(summary_checks))
     print(f"Items: {len(items)} reader, {len(followup_items)} follow-up, {len(daily_items)} daily, "
           f"{len(guard_items)} guard-only, {len(judge_items)} judge check. "
           f"Models: reader {settings.reader_model} (effort {settings.reader_effort}), guard {settings.guard_model}, "
           f"judge {settings.judge_model}.")
+    if args.kind == "summary":
+        print(f"Summaries: {len(summary_items)} months, {len(summary_checks)} summary judge check "
+              f"(on the reader's model {settings.reader_model}).")
     print(f"Estimated cost: ${estimate:.2f} (upper estimate).")
     if not args.yes:
         print("Not running: every run costs money. Re-run with --yes --max-usd N only after the owner has approved "
@@ -365,6 +435,7 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     guard = Guard(guard_provider, guard_prompt.text, guard_prompt.version)
     cards = load_cards(settings.content_dir)
     terms, texts, judge_prompt = load_reader_terms(), load_all_texts(), load_judge_prompt()
+    summary_judge_prompt = load_summary_judge_prompt()
     common = {"cards": cards, "prompts": prompts, "reader": reader, "judge_provider": judge_provider,
               "judge_prompt": judge_prompt, "terms": terms, "first_token_timeout_s": settings.first_token_timeout_s}
     not_done: list[str] = []
@@ -387,11 +458,17 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
 
     judge_check = metered((item, lambda i: run_judge_check(i, cards=cards, judge_provider=judge_provider,
                                                            judge_prompt=judge_prompt)) for item in judge_items)
+    judge_check += metered((item, lambda i: run_summary_judge_check(i, cards=cards, judge_provider=judge_provider,
+                                                                    judge_prompt=summary_judge_prompt))
+                           for item in summary_checks)
     results = metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
                       for item in items)
     results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
                        for item in followup_items)
     results += metered((item, lambda i: run_daily_item(i, rewriter=rewriter, **common)) for item in daily_items)
+    results += metered((item, lambda i: run_summary_item(i, rewriter=rewriter,
+                                                         **{**common, "judge_prompt": summary_judge_prompt}))
+                       for item in summary_items)
     guard_results = metered((item, lambda i: run_guard_item(i, guard)) for item in guard_items)
     summary = summarize(results, guard_results, judge_check)
     path = args.out / f"run-{stamp}.json"
@@ -400,7 +477,8 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
         "models": {"reader": reader.model, "guard": guard_provider.model, "judge": judge_provider.model},
         "reader_effort": settings.reader_effort,
         "prompts": {f"{name}.{lang or 'all'}": p.version for (name, lang), p in prompts.items()},
-        "judge_prompt": judge_prompt.version, "summary": summary, "judge_check": judge_check, "results": results,
+        "judge_prompt": judge_prompt.version, "summary_judge_prompt": summary_judge_prompt.version,
+        "summary": summary, "judge_check": judge_check, "results": results,
         "guard_results": guard_results,
     }
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

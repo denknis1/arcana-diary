@@ -445,6 +445,12 @@ ORDER BY tool, lang;
 (`set -a && . deploy/.env && set +a`); пустой ключ останавливает прогон до первого вызова. Результаты —
 `api/evals/results/` (в git не попадают).
 
+Итоги месяца (этап 8.2) — отдельно: `--kind summary` гоняет только `summaries.jsonl` (по 8 синтетических месяцев на
+язык, через тот же `compose.summary_messages`, что и API: в строках есть заметки, отметки и вопросы `redirect_*`, которые
+до модели не доходят) на модели чтеца с промптом `summary.{en,es}`, судья — отдельный `judge_summary.md`, и 2 заведомо
+плохих итога (`summary_judge_check.jsonl`). Оценка — около $0.30 (`.venv/bin/python -m evals.run --kind summary`);
+обычный прогон их не включает. Платный прогон — так же только после «да» владельца с суммой и потолком.
+
 ## Сравнение чтецов (Claude / ChatGPT / Gemini)
 
 Спецификация: `docs/superpowers/specs/2026-11-19-reader-model-comparison-design.md`. Каждый платный шаг — только после
