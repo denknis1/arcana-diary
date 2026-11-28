@@ -19,7 +19,8 @@ from fastapi import APIRouter, Query, Request
 from app import account_repo, insights, journal, limits, repo
 from app.config import FREE_DIARY_VISIBLE, SUMMARY_ATTEMPTS
 from app.context import get_ctx
-from app.routes.common import respond, sign_in_required, viewer
+from app.reader import compose, flow, summary
+from app.routes.common import respond, sign_in_required, stream_response, viewer
 from app.routes.daily import too_fast
 from app.routes.diary import diary_item
 
@@ -78,3 +79,44 @@ def get_insights(request: Request, lang: Literal["en", "es"], month: str | None 
         "months": [journal.month_key(oldest), journal.month_key(current)], "locked": locked,
         "outcomes": outcomes, "waiting": [diary_item(ctx, row) for row in insights.waiting(visible, today, zone)],
         "cards": cards, "summary": month_summary})
+
+
+@router.post("/insights/summary")
+def write_summary(request: Request, lang: Literal["en", "es"], month: str = Query(max_length=7),
+                  tz: str | None = None):
+    """§3.3: the month's summary, once per account and month. A written one is sent again as it was (nothing is
+    called); a month that cannot be written yet answers 409 with its state (locked, too_few, too_early, writing,
+    used_up); the daily budget spent — 503 "unavailable", nothing taken. Otherwise the month is claimed and the
+    summary streams; a failed one does not use the month (reader/summary.py)."""
+    ctx = get_ctx(request)
+    who = viewer(ctx, request)
+    if too_fast(ctx, request, ctx.clock()):
+        return respond(429, {"reason": "rate"}, who.new_guest)
+    if who.user is None:
+        return sign_in_required()
+    zone = limits.resolve_tz(tz)
+    today = limits.local_day(zone, ctx.clock())
+    first = journal.parse_month(month)
+    if first is None:
+        return respond(422, {"reason": "invalid", "fields": ["month"]})
+    with ctx.db.connect() as conn:
+        account_repo.refuse_deleted(conn, who.user.id)
+        readings, draws, row, state = month_state(ctx, conn, who.user.id, first, today, zone)
+    if state == "written":
+        return stream_response(summary.replay_summary(row, first))
+    if state != "ready":
+        return respond(409, {"reason": state})
+    if flow.over_budget(ctx):
+        return respond(503, {"reason": "unavailable"})
+    tally = insights.month_cards(readings, draws, ctx.cards.deck, ctx.cards.order)
+    messages = compose.summary_messages(first, lang, readings, draws, ctx.cards, zone, tally)
+    with ctx.db.connect() as conn:
+        account_repo.lock_account(conn, who.user.id)  # takes turns with delete_account
+        account_repo.refuse_deleted(conn, who.user.id)
+        claimed = repo.claim_summary(conn, who.user.id, first, lang, ctx.clock(), SUMMARY_ATTEMPTS)
+        row = None if claimed else repo.get_summary(conn, who.user.id, first)
+    if not claimed:  # a parallel request (another tab) got there first
+        if row is not None and row["text"] is not None:
+            return stream_response(summary.replay_summary(row, first))
+        return respond(409, {"reason": "writing"})
+    return stream_response(summary.stream_summary(ctx, summary.SummaryJob(who.user.id, first, lang, messages)))
