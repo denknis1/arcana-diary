@@ -11,6 +11,8 @@
 // Stage 8.1 (spec 2026-11-27 §2.2, §2.4): two tabs, "Readings" (/diary) and "Card of the Day" (/diary?tab=daily, the
 // calendar). A guest on the calendar tab sees this device's last 7 days, then "Sign in to keep your cards" and the
 // sign-in block; the sign-in brings the tab back.
+// Stage 8.2 (spec 2026-11-28 §3): a third tab, "Insights" (/diary?tab=insights): signed in — InsightsView; a guest —
+// an example (InsightsTeaser), then the sign-in block, which brings the tab back.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { createAccountApi } from '../lib/accountApi';
@@ -20,6 +22,7 @@ import { browserStorage, clearSignedIn } from '../lib/authState';
 import { finishSignIn, hashAccessToken, linkFailed, readReturnParams, returnUrl, type ConsentOutcome } from '../lib/claim';
 import { entryParam } from '../lib/diary';
 import { CALENDAR_TAB, calendarHref, createJournalApi } from '../lib/journal';
+import { createInsightsApi, INSIGHTS_TAB, insightsHref } from '../lib/insights';
 import { errorMessageKey, needsHelpLink, type ErrorKind } from '../lib/errors';
 import { pagePath } from '../lib/routes';
 import { siteFetch } from '../lib/siteApi';
@@ -29,9 +32,19 @@ import { DailyCalendar } from '../components/ui/DailyCalendar';
 import { DiaryEntry } from '../components/ui/DiaryEntry';
 import { DiaryList } from '../components/ui/DiaryList';
 import { HelpLine } from '../components/ui/HelpLine';
+import { InsightsTeaser } from '../components/ui/InsightsTeaser';
+import { InsightsView } from '../components/ui/InsightsView';
 import { SignInBlock } from '../components/ui/SignInBlock';
 
-type Tab = 'readings' | 'daily';
+type Tab = 'readings' | 'daily' | 'insights';
+
+const TAB_PARAMS: Record<Exclude<Tab, 'readings'>, string> = { daily: CALENDAR_TAB, insights: INSIGHTS_TAB };
+
+/** `?tab=` of the address: the calendar, the insights, else the readings. */
+function tabOf(search: string): Tab {
+  const param = new URLSearchParams(search).get('tab');
+  return param === CALENDAR_TAB ? 'daily' : param === INSIGHTS_TAB ? 'insights' : 'readings';
+}
 
 type View =
   | { type: 'loading' }
@@ -46,9 +59,9 @@ export default function DiaryIsland({ lang, privacyHref, termsHref }: { lang: La
   const [view, setView] = useState<View>({ type: 'loading' });
   const api = useMemo(() => createAccountApi(siteFetch()), []);
   const journal = useMemo(() => createJournalApi(siteFetch()), []);
+  const insights = useMemo(() => createInsightsApi(siteFetch()), []);
   // read in the browser only: the page is built without an address (the build renders the loading view)
-  const tab = useMemo<Tab>(() => (typeof location !== 'undefined'
-    && new URLSearchParams(location.search).get('tab') === CALENDAR_TAB ? 'daily' : 'readings'), []);
+  const tab = useMemo<Tab>(() => (typeof location !== 'undefined' ? tabOf(location.search) : 'readings'), []);
   const reopened = useRef(false);
   // The access token of the address hash, read once, on the first open (undefined until then): "Try again" after a
   // failed claim is still the same page load; a re-open after the session went is not (handoff 3). The token alone
@@ -130,6 +143,7 @@ export default function DiaryIsland({ lang, privacyHref, termsHref }: { lang: La
         <div class="diary">
           <DiaryTabs lang={lang} tab={tab} />
           {tab === 'daily' ? <DailyCalendar lang={lang} api={journal} guest tz={deviceTimeZone()} /> : null}
+          {tab === 'insights' ? <InsightsTeaser lang={lang} /> : null}
           <p class="lead">{d.diarySignInSoon}</p>
         </div>
       );
@@ -149,14 +163,16 @@ export default function DiaryIsland({ lang, privacyHref, termsHref }: { lang: La
       <div class="diary diary--signin">
         <DiaryTabs lang={lang} tab={tab} />
         {tab === 'daily' ? <DailyCalendar lang={lang} api={journal} guest tz={deviceTimeZone()} /> : null}
-        <p class="lead">{tab === 'daily' ? <a href="#diary-email">{d.calendarSignIn}</a> : d.diaryWhy}</p>
+        {tab === 'insights' ? <InsightsTeaser lang={lang} /> : null}
+        <p class="lead">{tab === 'daily' ? <a href="#diary-email">{d.calendarSignIn}</a>
+          : tab === 'insights' ? <a href="#diary-email">{d.insightsGuestSignIn}</a> : d.diaryWhy}</p>
         {view.expired ? <p role="alert">{d.signInLinkExpired}</p> : null}
         <SignInBlock lang={lang} auth={status.auth} google={status.google} idBase="diary" surface="day" termsHref={termsHref} privacyHref={privacyHref}
           redirectTo={async () => {
             const back = new URL(returnUrl(location.origin, lang, keep)); // an entry's address comes back to it (M21)
             const entry = entryParam(location.search);
             if (entry) back.searchParams.set('r', entry);
-            if (tab === 'daily') back.searchParams.set('tab', CALENDAR_TAB); // stage 8.1: back to the calendar
+            if (tab !== 'readings') back.searchParams.set('tab', TAB_PARAMS[tab]); // back to the calendar or the insights
             return back.toString();
           }} />
       </div>
@@ -171,6 +187,8 @@ export default function DiaryIsland({ lang, privacyHref, termsHref }: { lang: La
         <DiaryEntry key={view.round} lang={lang} id={view.entry} api={api} tz={deviceTimeZone()} onSignedOut={() => void signedOut()} />
       ) : tab === 'daily' ? (
         <DailyCalendar key={view.round} lang={lang} api={journal} guest={false} tz={deviceTimeZone()} onSignedOut={() => void signedOut()} />
+      ) : tab === 'insights' ? (
+        <InsightsView key={view.round} lang={lang} api={insights} diary={api} tz={deviceTimeZone()} onSignedOut={() => void signedOut()} />
       ) : (
         <DiaryList key={view.round} lang={lang} api={api} onSignedOut={() => void signedOut()} />
       )}
@@ -191,13 +209,14 @@ function ReminderOn({ lang }: { lang: Lang }) {
   );
 }
 
-/** Stage 8.1: the two parts of the diary as links (a page each), the current one marked. */
+/** Stage 8.1, 8.2: the three parts of the diary as links (a page each), the current one marked. */
 function DiaryTabs({ lang, tab }: { lang: Lang; tab: Tab }) {
   const d = t(lang);
   return (
     <nav class="diary__tabs" aria-label={d.diaryTabsLabel}>
       <a href={pagePath('diary', lang)} aria-current={tab === 'readings' ? 'page' : undefined}>{d.diaryTabReadings}</a>
       <a href={calendarHref(lang)} aria-current={tab === 'daily' ? 'page' : undefined}>{d.navDaily}</a>
+      <a href={insightsHref(lang)} aria-current={tab === 'insights' ? 'page' : undefined}>{d.diaryTabInsights}</a>
     </nav>
   );
 }

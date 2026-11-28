@@ -610,5 +610,27 @@ main:focus { outline: none; } /* <main tabindex="-1"> takes focus from the skip 
 .cal__detail h3 { margin: 0; font-size: var(--font-size-h-3); }
 .cal__text { margin: 0; white-space: pre-line; }
 
+/* stage 8.2: the diary's Insights */
+.insights { display: flex; flex-direction: column; gap: var(--space-5); max-width: 720px; }
+.insights--loading > * { opacity: 0.5; }
+.insights__part { display: flex; flex-direction: column; gap: var(--space-3); }
+.insights__part h3, .insights h3 { margin: 0; font-size: var(--font-size-h-3); }
+.insights__part p, .insights p { margin: 0; }
+.insights__topics, .insights__suits { margin: 0; padding-left: var(--space-4); }
+.insights__top { margin: 0; padding-left: var(--space-5); }
+.insights__top a { display: inline-flex; align-items: center; min-height: 44px; }
+.insights__waiting { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.insights__waiting a { display: inline-flex; align-items: center; min-height: 44px; }
+.bar { display: flex; height: 12px; border-radius: var(--radius-pill); overflow: hidden; background: var(--color-day-line); }
+.bar__part { display: block; height: 100%; }
+.bar__outcome--yes { background: var(--color-day-accent); }
+.bar__outcome--partly { background: var(--color-brand-gold); }
+.bar__outcome--no { background: var(--color-day-text-muted); }
+.bar__suit--major { background: var(--color-suit-day-majors); }
+.bar__suit--cups { background: var(--color-suit-day-cups); }
+.bar__suit--pentacles { background: var(--color-suit-day-pentacles); }
+.bar__suit--swords { background: var(--color-suit-day-swords); }
+.bar__suit--wands { background: var(--color-suit-day-wands); }
+
 .push { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); margin: 0; }
 .push__hour { width: auto; min-height: 44px; }

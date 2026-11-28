@@ -407,7 +407,7 @@ describe('the Card of the Day tab (stage 8.1)', () => {
     expect(root.querySelector('input[type="email"]')).not.toBeNull();
     const tabs = Array.from(root.querySelectorAll<HTMLAnchorElement>('.diary__tabs a'));
     expect(tabs.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
-      ['Readings', '/diary', null], ['Card of the Day', '/diary?tab=daily', 'page']]);
+      ['Readings', '/diary', null], ['Card of the Day', '/diary?tab=daily', 'page'], ['Insights', '/diary?tab=insights', null]]);
     expect(served.calls.some((c) => c.method === 'PUT')).toBe(false);
   });
 
@@ -426,5 +426,35 @@ describe('the Card of the Day tab (stage 8.1)', () => {
     serve({ 'GET /api/diary': page([ITEM]) });
     const { root } = await open((r) => expect(r.querySelectorAll('a.diary-item')).toHaveLength(1));
     expect(root.querySelector('.diary__tabs a[aria-current="page"]')!.textContent).toBe('Readings');
+  });
+});
+
+// Stage 8.2 (spec 2026-11-28 §3): the "Insights" tab of the diary.
+describe('the Insights tab (stage 8.2)', () => {
+  const INSIGHTS = { today: '2026-11-20', month: '2026-11', months: ['2026-10', '2026-11'], locked: false,
+    outcomes: { marked: 0, yes: 0, partly: 0, no: 0, by_topic: [] }, waiting: [],
+    cards: { readings: 0, daily: 0, total: 0, reversed: 0, top: [], suits: { major: 0, cups: 0, pentacles: 0, swords: 0, wands: 0 } },
+    summary: { state: 'too_few', opens_on: null, text: null, lang: null, created_at: null } };
+
+  it('a guest sees an example, then "Sign in to see your own insights" and the sign-in block that comes back here', async () => {
+    history.replaceState(null, '', '/diary?tab=insights');
+    const served = serve({});
+    const { root } = await open((r) => byText(r, 'What your insights will look like'));
+    expect(byText(root, 'Example')).toBeTruthy();
+    expect(byText<HTMLAnchorElement>(root, 'Sign in to see your own insights', 'a').getAttribute('href')).toBe('#diary-email');
+    expect(root.querySelector('input[type="email"]')).not.toBeNull();
+    expect(root.querySelector('.diary__tabs a[aria-current="page"]')!.textContent).toBe('Insights');
+    expect(served.calls.some((c) => c.url.startsWith('/api/insights'))).toBe(false); // the example needs no request
+    expect(vi.mocked(sendEvent)).toHaveBeenCalledWith({ name: 'insights_view', tool: null, lang: 'en', params: { signed_in: false } });
+  });
+
+  it("signed in: the account's insights instead of the list", async () => {
+    history.replaceState(null, '', '/diary?tab=insights');
+    h.session = { access_token: 'tok-a' };
+    const served = serve({ 'GET /api/insights': () => jsonResponse(200, INSIGHTS) });
+    const { root } = await open((r) => byText(r, 'Cards of the month'));
+    expect(served.calls.some((c) => c.url.startsWith('/api/diary'))).toBe(false);
+    expect(root.querySelector('.diary__tabs a[aria-current="page"]')!.textContent).toBe('Insights');
+    expect(vi.mocked(sendEvent)).toHaveBeenCalledWith({ name: 'insights_view', tool: null, lang: 'en', params: { signed_in: true } });
   });
 });
