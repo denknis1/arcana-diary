@@ -64,7 +64,9 @@ export function InsightsView({ lang, api, diary, tz, onSignedOut, summary }: Pro
     wanted.current = month;
     setLoad('loading');
     const result = await api.insights(lang, month, tz);
+    if (wanted.current !== month) return; // a later request is the month on screen (M2)
     if (result.ok) {
+      wanted.current = result.data.month; // the first request asks for "the current month" without naming it
       setData(result.data);
       setLoad('ready');
       if (!counted.current) {
@@ -116,8 +118,9 @@ export function InsightsView({ lang, api, diary, tz, onSignedOut, summary }: Pro
     }
     // the diary's own event for a first mark (docs/design/analytics-events.md): only when and what, never the reading
     sendEvent(analyticsEvent('outcome_answered', null, lang, { after_days: afterDays(item.created_at, new Date()), answer: outcome }));
+    if (wanted.current !== data.month) return; // the person moved to another month meanwhile (M2)
     focusAt.current = data.waiting.findIndex((row) => row.id === item.id);
-    setData({ ...data, waiting: data.waiting.filter((row) => row.id !== item.id) }); // gone even if the reload fails
+    setData((now) => (now && now.month === data.month ? { ...now, waiting: now.waiting.filter((row) => row.id !== item.id) } : now)); // gone even if the reload fails
     void fetchMonth(data.month); // the line, the bar and the list as the API counts them now
   };
 

@@ -375,6 +375,7 @@ export const es: Dict = {
   summaryButton: 'Escribe mi mes en pocas líneas',
   summarySoft: 'Esto lee tus cartas, no tu futuro.',
   summaryStreaming: 'Escribiendo tu mes…',
+  summaryDone: 'Tu mes está escrito.',
   summaryTooFew: 'Tu mes se puede escribir cuando tenga 3 lecturas o 7 cartas del día.',
   summaryTooEarly: 'Puedes escribir este mes a partir del {date}.',
   summaryWriting: 'Tu mes se está escribiendo. Vuelve en un minuto.',

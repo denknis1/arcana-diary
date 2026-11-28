@@ -182,6 +182,31 @@ describe('the Insights tab (stage 8.2 §3)', () => {
     expect(served.calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
   });
 
+  it('a late answer to a mark does not put the previous month back (M2)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const served = routeFetch({
+      'GET /api/insights': () => jsonResponse(200, insights()),
+      'GET /api/insights?lang=en&month=2026-10': () => jsonResponse(200, insights({ month: '2026-10', waiting: [] })),
+      [PATCH_1]: () => jsonResponse(200, { id: WAITING.id, outcome: 'yes', note: null }),
+    });
+    const slow: typeof served.fetch = async (url, init) => {
+      if (init?.method === 'PATCH') await gate;
+      return served.fetch(url, init);
+    };
+    const { root } = await mount(<InsightsView lang="en" api={createInsightsApi(served.fetch)} diary={createAccountApi(slow)} />);
+    await waitFor(() => byText(root, 'Waiting for your mark'));
+    await click(root.querySelector<HTMLElement>('.insights__waiting button')!);
+    await click(byText(root, 'Previous month', 'button'));
+    await waitFor(() => byText(root, 'October 2026'));
+    release();
+    await waitFor(() => expect(vi.mocked(sendEvent).mock.calls.filter(([e]) => e.name === 'outcome_answered')).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(queryText(root, 'November 2026')).toBeNull();
+    expect(byText(root, 'October 2026')).toBeTruthy();
+    expect(served.calls.filter((c) => c.url.startsWith('/api/insights'))).toHaveLength(2); // no reload of November
+  });
+
   it('after a mark the row is gone at once, even when the reload fails, and focus moves to the next row', async () => {
     let marked = false;
     const { api, diary } = setup({

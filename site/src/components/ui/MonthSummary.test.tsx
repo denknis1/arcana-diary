@@ -71,6 +71,42 @@ describe('the month in a few lines (stage 8.2 §3.3)', () => {
     expect(vi.mocked(sendEvent)).not.toHaveBeenCalled();
   });
 
+  it('tells a screen reader when the month is written, with one live region, and keeps focus in the section', async () => {
+    const { mounted } = setup(stream([['meta', { replay: false }], ['text', { text: 'A quiet month.' }], ['done', { saved: true }]]));
+    const { root } = await mounted;
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(1); // mounted before anything is written
+    const button = byText(root, 'Write my month in a few lines', 'button');
+    button.focus();
+    await click(button);
+    await waitFor(() => byText(root, 'Your month is written.'));
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(root.querySelector('[role="status"]')!.textContent).toBe('Your month is written.');
+    expect(document.activeElement).toBe(root.querySelector('section.summary'));
+    expect(root.querySelector('section.summary')!.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('the Spanish announcement, and a written summary shown again is not announced', async () => {
+    const { mounted } = setup(stream([['meta', {}], ['text', { text: 'Un mes.' }], ['done', { saved: true }]]), {}, 'es');
+    const { root } = await mounted;
+    await click(byText(root, 'Escribe mi mes en pocas líneas', 'button'));
+    await waitFor(() => byText(root, 'Tu mes está escrito.'));
+    cleanup();
+    const again = await mount(<MonthSummary lang="en" api={createInsightsApi(routeFetch({}).fetch)} reload={vi.fn()}
+      insights={data({ state: 'written', text: 'October.', lang: 'en' })} />);
+    expect(again.root.querySelector('[role="status"]')!.textContent).toBe('');
+  });
+
+  it('after the third paid failure the answer says the month is used up and the button does not come back (M4)', async () => {
+    const { reload, mounted } = setup(stream([['meta', {}], ['text', { text: 'Half.' }], ['fallback', { reason: 'cut', used_up: true }],
+      ['done', { saved: false }]]));
+    const { root } = await mounted;
+    await click(byText(root, 'Write my month in a few lines', 'button'));
+    await waitFor(() => byText(root, "We couldn't write this month's summary. Your cards of the month stay above."));
+    expect(queryText(root, 'Write my month in a few lines', 'button')).toBeNull();
+    expect(queryText(root, "We couldn't write your month this time. Please try again later.")).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('a gender rewrite takes the whole text; a replay is not counted again', async () => {
     const { mounted } = setup(stream([['meta', { replay: true }], ['text', { text: 'Te sentiste cansada.' }],
       ['replace', { text: 'Sentiste cansancio.', reason: 'gender' }], ['done', { saved: true }]]), {}, 'es');

@@ -102,6 +102,8 @@ export interface SummaryText {
   status: 'streaming' | 'saved' | 'failed';
   text: string;
   replay: boolean;
+  /** The API says the month has no attempts left: the button is not shown again (M4). */
+  usedUp?: boolean;
 }
 
 export const NEW_SUMMARY: SummaryText = { status: 'streaming', text: '', replay: false };
@@ -119,7 +121,7 @@ export function applySummaryEvent(summary: SummaryText, event: SseEvent): Summar
       return typeof data.text === 'string' ? { ...summary, text: data.text } : summary;
     case 'fallback':
     case 'error':
-      return { ...summary, status: 'failed', text: '' };
+      return { ...summary, status: 'failed', text: '', ...(data.used_up === true ? { usedUp: true } : {}) };
     case 'done':
       return summary.status === 'failed' ? summary
         : { ...summary, status: data.saved === true ? 'saved' : 'failed', text: data.saved === true ? summary.text : '' };

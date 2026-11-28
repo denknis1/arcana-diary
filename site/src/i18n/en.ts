@@ -375,6 +375,7 @@ export const en = {
   summaryButton: 'Write my month in a few lines',
   summarySoft: 'This reads your cards, not your future.',
   summaryStreaming: 'Writing your month…',
+  summaryDone: 'Your month is written.',
   summaryTooFew: 'Your month can be written once it has 3 readings or 7 cards of the day.',
   summaryTooEarly: 'You can write this month from {date}.',
   summaryWriting: 'Your month is being written. Come back in a minute.',

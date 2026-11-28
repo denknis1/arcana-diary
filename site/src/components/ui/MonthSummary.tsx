@@ -32,6 +32,7 @@ export function MonthSummary({ lang, api, insights, tz, reload, onSignedOut }: P
   const [summary, setSummary] = useState<SummaryText | null>(null); // a summary being written on this screen
   const { state, opens_on: opensOn, text } = insights.summary;
 
+  const box = useRef<HTMLElement | null>(null); // focus stays here when the button goes (it is drawn only before the text)
   const pending = useRef<AbortController | null>(null); // the stream in flight: one at a time, ended on leaving
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -39,6 +40,7 @@ export function MonthSummary({ lang, api, insights, tz, reload, onSignedOut }: P
     if (pending.current) return; // a second press while the first is being written
     const controller = new AbortController();
     pending.current = controller;
+    box.current?.focus();
     let current = NEW_SUMMARY;
     setSummary(current);
     const end = await api.writeSummary(lang, insights.month, tz, (event) => {
@@ -66,18 +68,21 @@ export function MonthSummary({ lang, api, insights, tz, reload, onSignedOut }: P
 
   const shown = summary ?? (state === 'written' && text ? { status: 'saved' as const, text, replay: true } : null);
   return (
-    <section class="insights__part summary" aria-labelledby="ins-summary">
+    <section class="insights__part summary" aria-labelledby="ins-summary" tabIndex={-1} ref={box}>
       <h2 id="ins-summary" class="h2">{d.summaryTitle}</h2>
       {shown && shown.status !== 'failed' ? (
         <>
           <p class="answer__soft">{d.summarySoft}</p>
           <div class="summary__text" aria-busy={shown.status === 'streaming'}><Text text={shown.text} /></div>
-          {shown.status === 'streaming' ? <p class="visually-hidden" role="status">{d.summaryStreaming}</p> : null}
         </>
       ) : null}
-      {shown?.status === 'failed' ? <p role="alert">{d.summaryFailed}</p> : null}
+      {/* one live region for the whole life of the section: its text changes (streaming, then done) */}
+      <p class="visually-hidden" role="status">
+        {summary?.status === 'streaming' ? d.summaryStreaming : summary?.status === 'saved' ? d.summaryDone : ''}
+      </p>
+      {shown?.status === 'failed' ? <p role="alert">{shown.usedUp ? d.summaryUsedUp : d.summaryFailed}</p> : null}
       {!shown || shown.status === 'failed' ? (
-        state === 'ready' ? (
+        shown?.usedUp ? null : state === 'ready' ? (
           <button type="button" class="btn btn--gold" onClick={() => void write()}>{d.summaryButton}</button>
         ) : state === 'too_few' ? <p class="small">{d.summaryTooFew}</p>
           : state === 'too_early' && opensOn ? <p class="small">{fill(d.summaryTooEarly, { date: formatDay(opensOn, lang) })}</p>
