@@ -34,6 +34,8 @@ CALENDAR_GUEST_DAYS = 7        # stage 8.1 §2.4: a guest's calendar shows this 
 PUSH_PER_MINUTE = 10           # stage 8.1: POST /api/push/subscription per address per minute
 PUSH_SUBSCRIPTIONS_PER_OWNER = 10  # stage 8.1: browsers with reminders per account or guest cookie
 HISTORY_LIMIT = 5              # stage 4.3 §7: earlier readings of the same topic in the reader's input
+SUMMARY_ATTEMPTS = 3           # stage 8.2 §3.3: generations of a month's summary per account (a failed one keeps the
+                               # month open; this bounds a month whose summary keeps failing)
 EARLIER_LIMIT = 3              # stage 8.2 §2: "Earlier on this topic" under the answer (the newest of the same selection)
 WAITLIST_IP_LIMIT = 5          # stage 4.3 §8: Plus waitlist requests per address per UTC day
 EVENTS_PER_MINUTE = 30         # stage 4.4a §6: POST /api/events per address per minute (a reading sends about 6)

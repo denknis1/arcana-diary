@@ -320,6 +320,65 @@ def touch_guest_push(conn, guest_id, now) -> None:
     conn.execute("UPDATE push_subscriptions SET active_at = %s WHERE guest_id = %s", (now, guest_id))
 
 
+def outcome_counts(conn, user_id) -> list[dict]:
+    """Stage 8.2 §3.1: the account's marked readings over all time, counted per topic and outcome."""
+    return conn.execute("SELECT topic, outcome, count(*) AS n FROM readings WHERE user_id = %s AND outcome IS NOT NULL"
+                        " GROUP BY topic, outcome ORDER BY topic, outcome", (user_id,)).fetchall()
+
+
+# Stage 8.2 §4: what a month's reading may give the Insights and the summary — never the note, the outcome, the
+# answer or the situation (they are not even selected); compose.summary_messages decides what goes on to the model
+MONTH_READING_FIELDS = "created_at, kind, topic, question, cards, verdict, guard_group, guard_source"
+
+
+def month_readings(conn, user_id, start, end) -> list[dict]:
+    """The account's answered readings made from `start` to before `end` (moments), oldest first; a crisis answer
+    and a reading without an answer are left out."""
+    return conn.execute(f"SELECT {MONTH_READING_FIELDS} FROM readings WHERE user_id = %s AND created_at >= %s"
+                        " AND created_at < %s AND answer_shown IN ('model', 'fallback') ORDER BY created_at, id",
+                        (user_id, start, end)).fetchall()
+
+
+def month_draws(conn, user_id, first, next_first) -> list[dict]:
+    """The account's cards of the day from `first` to before `next_first` (local days): the card only — never the
+    evening mark or the note."""
+    return conn.execute("SELECT day, card_id, reversed FROM daily_draws WHERE user_id = %s AND day >= %s AND day < %s"
+                        " ORDER BY day", (user_id, first, next_first)).fetchall()
+
+
+def get_summary(conn, user_id, month) -> dict | None:
+    return conn.execute("SELECT lang, text, model, prompt_version, attempts, started_at, created_at"
+                        " FROM month_summaries WHERE user_id = %s AND month = %s", (user_id, month)).fetchone()
+
+
+def claim_summary(conn, user_id, month, lang: str, now, max_attempts: int) -> bool:
+    """Stage 8.2 §3.3: one generation of a month's summary at a time, and at most `max_attempts` per month. The
+    first claim makes the row; a later one takes it only while it has no text, nobody is writing (or the claim is
+    older than STREAM_CLAIM_STALE: a crashed process) and attempts are left. Two parallel claims meet on the
+    primary key: the second waits for the first and then finds the row taken. False — not claimed."""
+    row = conn.execute(
+        "INSERT INTO month_summaries (user_id, month, lang, attempts, started_at) VALUES (%s, %s, %s, 1, %s)"
+        " ON CONFLICT (user_id, month) DO UPDATE SET lang = EXCLUDED.lang, started_at = EXCLUDED.started_at,"
+        " attempts = month_summaries.attempts + 1 WHERE month_summaries.text IS NULL"
+        " AND (month_summaries.started_at IS NULL OR month_summaries.started_at < %s)"
+        " AND month_summaries.attempts < %s RETURNING attempts",
+        (user_id, month, lang, now, now - STREAM_CLAIM_STALE, max_attempts)).fetchone()
+    return row is not None
+
+
+def save_summary(conn, user_id, month, text: str, model: str, prompt_version: str, now) -> bool:
+    """The checked text, once. False when the row is gone (the account was deleted meanwhile) or already written."""
+    return conn.execute("UPDATE month_summaries SET text = %s, model = %s, prompt_version = %s, created_at = %s,"
+                        " started_at = NULL WHERE user_id = %s AND month = %s AND text IS NULL RETURNING month",
+                        (text, model, prompt_version, now, user_id, month)).fetchone() is not None
+
+
+def release_summary(conn, user_id, month) -> None:
+    """A failed generation frees the month at once: it does not use the month's summary (spec §3.3)."""
+    conn.execute("UPDATE month_summaries SET started_at = NULL WHERE user_id = %s AND month = %s AND text IS NULL",
+                 (user_id, month))
+
+
 def count_guard_event(conn, day, lang: str, group: str, source: str) -> None:
     conn.execute("INSERT INTO guard_events (day, lang, guard_group, source, count) VALUES (%s, %s, %s, %s, 1)"
                  " ON CONFLICT (day, lang, guard_group, source) DO UPDATE SET count = guard_events.count + 1",
