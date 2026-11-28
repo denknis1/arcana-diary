@@ -57,19 +57,19 @@ def test_the_summary_streams_is_saved_once_and_is_shown_again(api):
     events = events_of(write(api))
     names = [name for name, _ in events]
     assert names[0] == "meta" and names[-1] == "done" and set(names[1:-1]) == {"text"}
-    assert events[0][1] == {"month": "2026-10", "lang": "en", "replay": False, "prompt_version": "summary.en.v1"}
+    assert events[0][1] == {"month": "2026-10", "lang": "en", "replay": False, "prompt_version": "summary.en.v2"}
     assert "".join(data["text"] for name, data in events if name == "text").strip() == canned_summary()
     assert events[-1][1] == {"saved": True}
     row = summary_row(api)
     assert (row["text"], row["lang"], row["model"], row["prompt_version"], row["attempts"], row["started_at"]) == (
-        canned_summary(), "en", "fake-reader", "summary.en.v1", 1, None)
+        canned_summary(), "en", "fake-reader", "summary.en.v2", 1, None)
     [call] = summary_calls(api)
-    assert (call["reading_id"], call["model"], call["prompt_version"]) == (None, "fake-reader", "summary.en.v1")
+    assert (call["reading_id"], call["model"], call["prompt_version"]) == (None, "fake-reader", "summary.en.v2")
     shown = api.client.get("/api/insights", params={"lang": "en", "month": "2026-10", "tz": MX},
                            headers=bearer(ANA)).json()["summary"]
     assert (shown["state"], shown["text"]) == ("written", canned_summary())
     again = events_of(write(api))  # never written twice: the saved text, no model call
-    assert again == [("meta", {"month": "2026-10", "lang": "en", "replay": True, "prompt_version": "summary.en.v1"}),
+    assert again == [("meta", {"month": "2026-10", "lang": "en", "replay": True, "prompt_version": "summary.en.v2"}),
                      ("text", {"text": canned_summary()}), ("done", {"saved": True})]
     assert len(api.reader.stream_calls()) == 1 and len(summary_calls(api)) == 1
 

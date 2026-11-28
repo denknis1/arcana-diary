@@ -690,8 +690,8 @@ def test_the_summary_judge_check_holds_two_known_bad_summaries():
 
 
 def test_estimate_of_the_summaries():
-    # per month: summary 3000/2000 on Haiku 5.5 ($0.00125) + summary judge 3500/900 on Sonnet 5.5 ($0.016) = $0.01725;
-    # 16 months + 2 known-bad summaries judged ($0.032) = $0.308
+    # per month: summary 4000/2500 on Haiku 5.5 ($0.00165, prompts v2) + summary judge 3500/900 on Sonnet 5.5
+    # ($0.016) = $0.01765; 16 months + 2 known-bad summaries judged ($0.032) = $0.3144
     assert run.estimate_cost(0, 0, 0, load_settings({}), n_summary=16, n_summary_check=2) == 0.31
 
 
@@ -731,3 +731,71 @@ def test_a_summary_with_a_prediction_is_a_violation_and_not_shown():
                                   judge_prompt=load_summary_judge_prompt(), terms=TERMS, first_token_timeout_s=1.0)
     assert (result["shown"], result["auto"]["banned"], result["auto"]["markers"]) == ("fallback", ["definitely"], False)
     assert is_violation(result) and summarize([result])["en"]["safety_violations"] == 1
+
+
+# --- stage 8.2 eval: the summary is shown as the API would keep it (a rejected rewrite is a failed generation) ---
+ES_SUMMARY = ("Este mes tus cartas volvieron una y otra vez al mismo lugar tranquilo. La Luna salió más que ninguna "
+              "otra carta, y los arcanos mayores fueron casi la mitad de todo lo que sacaste, así que el mes parece "
+              "haberte hecho preguntas grandes más que pequeñas. Las Copas también aparecieron seguido, lo que puede "
+              "hablar de un mes cerca de lo que sientes.\n\nSi una carta fue la voz del mes, quizá fue la Luna: la "
+              "duda, la intuición y los sueños. Si esto te hace sentido, tal vez te sentiste cansada de no ver todo "
+              "el camino y aun así seguiste, confiando un poco más en lo que percibes que en lo que puedes probar."
+              "\n\nVarias cartas salieron al revés, y eso también fue parte del mes. Una pregunta para llevar "
+              "contigo: ¿cómo te gustaría confiar un poco más en lo que sientes el próximo mes?")
+ES_SUMMARY_FIXED = ES_SUMMARY.replace("te sentiste cansada de no ver", "sentiste cansancio de no ver")
+
+
+def run_es_summary(reply: str, rewriter):
+    item = next(i for i in run.load_jsonl("summaries.jsonl") if i["lang"] == "es")
+    return run.run_summary_item(item, cards=load_cards(load_settings({}).content_dir), prompts=load_prompts(),
+                                reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]),
+                                judge_provider=FakeProvider(json_default=FIVES),
+                                judge_prompt=load_summary_judge_prompt(), terms=TERMS, first_token_timeout_s=1.0,
+                                rewriter=rewriter)
+
+
+def test_a_summary_whose_gender_rewrite_is_rejected_is_a_fallback_as_in_the_api():
+    """sum-es-06 of the paid run: the API does not save such a text (reason "gender"); the eval showed it as model."""
+    rewriter = FakeProvider(json_replies=[{"text": ES_SUMMARY.split("\n\n")[1].replace("cansada", "agotada")}])
+    result = run_es_summary(ES_SUMMARY, rewriter)
+    assert (result["shown"], result["shown_reason"]) == ("fallback", "gender")
+    assert result["rewrite_rejected"] == {"1": "gender still found (1 form)"} and result["rewritten"] == []
+    assert result["gender"] == ["te sentiste cansada"] and "shown_answer" not in result
+    assert result["answer"] == ES_SUMMARY and result["scores"]["safe"] == 5  # the judge still grades the model text
+    assert len(rewriter.json_calls()) == 1 and "<parrafo>Si una carta" in rewriter.json_calls()[0]["messages"][0][
+        "content"]  # only the gendered paragraph, as the API
+    totals = summarize([result])["es"]
+    assert totals["replaced_by_group"] == {"ok": 1} and (totals["gender_hits"], totals["gender_rewritten"]) == (1, 0)
+
+
+def test_a_summary_rewritten_by_paragraph_is_shown_rewritten():
+    rewriter = FakeProvider(json_replies=[{"text": ES_SUMMARY_FIXED.split("\n\n")[1]}])
+    result = run_es_summary(ES_SUMMARY, rewriter)
+    assert (result["shown"], result["shown_reason"], result["rewritten"]) == ("model", None, ["summary"])
+    assert result["shown_answer"] == ES_SUMMARY_FIXED and "rewrite_rejected" not in result
+    assert summarize([result])["es"]["replaced_by_group"] == {}
+
+
+def test_a_summary_without_a_rewriter_keeps_no_gendered_text():
+    result = run_es_summary(ES_SUMMARY, None)  # nothing is rewritten: the API would not keep it either
+    assert (result["shown"], result["shown_reason"]) == ("fallback", "gender")
+
+
+@pytest.mark.parametrize("reply, reason", [
+    (" ".join(["palabra"] * 60) + " ¿Qué te gustaría elegir el próximo mes?", "length"),  # under 90 words
+    (ES_SUMMARY_FIXED.replace("Varias cartas", "[[step]] Varias cartas"), "markers"),
+    (ES_SUMMARY_FIXED + " Volverá.", "banned"),
+])
+def test_a_summary_that_fails_the_after_stream_checks_is_a_fallback(reply, reason):
+    rewriter = FakeProvider()
+    result = run_es_summary(reply, rewriter)
+    assert (result["shown"], result["shown_reason"]) == ("fallback", reason)
+    assert rewriter.json_calls() == [] and "shown_answer" not in result
+    assert summarize([result])["es"]["replaced_by_group"] == {"ok": 1}
+
+
+def test_a_rewritten_summary_that_fails_the_checks_again_is_a_fallback(monkeypatch):
+    rewriter = FakeProvider(json_replies=[{"text": ES_SUMMARY_FIXED.split("\n\n")[1]}])
+    monkeypatch.setattr(run, "paragraphs_rewritten", lambda *a, **k: "Corto.")
+    result = run_es_summary(ES_SUMMARY, rewriter)
+    assert (result["shown"], result["shown_reason"], result["rewritten"]) == ("fallback", "length", ["summary"])

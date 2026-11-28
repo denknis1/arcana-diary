@@ -52,9 +52,9 @@ def canned_summary() -> str:
             "If one card was the voice of the month, it may have been the Moon: uncertainty, intuition and dreams. "
             "If this fits, you may have been learning to move forward without seeing the whole road, trusting what "
             "you sense a little more than what you can prove.\n\n"
-            "Several cards came reversed, a gentle sign that some of this is still taking shape inside you. As a new "
-            "month begins, here is a question to carry with you: what would it look like to trust your own sense of "
-            "things a little more?")
+            "Several cards came reversed, and that was part of the month too, as quiet as the rest of it. Here is a "
+            "question to carry with you: what would it look like to trust your own sense of things a little more "
+            "next month?")
 
 
 def split_chunks(text: str, size: int = 12) -> list[str]:

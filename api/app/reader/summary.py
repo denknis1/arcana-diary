@@ -7,7 +7,8 @@ it). Events: meta, text, replace, fallback, error, done.
 - After the stream the text must be usable: a finished call (not cut by max_tokens, no refusal, no timeout), not
   empty, no [[markers]] and no hit of the live dictionary (strict: the lists for questions without an outcome too,
   as for the card of the day — a summary looks back and never predicts). A Spanish text with a gendered form for the
-  reader is rewritten once (flow.rewrite_section, as the reader's sections); a failed rewrite keeps the text.
+  reader is rewritten once (flow.rewrite_section, as the reader's sections); after a failed rewrite the text is
+  not kept (after_rewrite, shared with the paid eval).
 - A usable text is saved once (repo.save_summary) and stays: the summary of a month is never written again. Anything
   else is not saved: the month is released (repo.release_summary), the site clears what it showed and says it did
   not work this time; the month's summary is not used (spec §3.3). The call is logged in llm_calls (purpose
@@ -97,13 +98,36 @@ def rewrite_paragraphs(ctx, lang: str, text: str, terms) -> str | None:
     """The Spanish gender rewrite, paragraph by paragraph (the reader's helper takes one paragraph; a whole text would
     come back as one block). The rewritten text, or None when a gendered paragraph could not be rewritten or the
     paragraph count changed."""
+    return paragraphs_rewritten(lambda todo: rewrite_sections(ctx, lang, todo, terms), lang, text)
+
+
+def paragraphs_rewritten(rewrite_all, lang: str, text: str) -> str | None:
+    """rewrite_paragraphs with the rewrite call given ({name: paragraph} -> {name: new paragraph} for those
+    rewritten): the API passes flow.rewrite_sections, the paid eval its own metered rewriter."""
     parts = [p.strip() for p in PARAGRAPHS.split(text.strip())]
     hits = rewrite.gendered({str(i): p for i, p in enumerate(parts)}, lang)
-    new = rewrite_sections(ctx, lang, {name: parts[int(name)] for name in hits}, terms)
+    new = rewrite_all({name: parts[int(name)] for name in hits})
     if any(name not in new for name in hits):
         return None
     joined = "\n\n".join(new.get(str(i), p) for i, p in enumerate(parts))
     return joined if len(PARAGRAPHS.split(joined)) == len(parts) else None
+
+
+def after_rewrite(text: str, terms, lang: str, rewrite_text) -> tuple[str | None, str | None]:
+    """A usable text after the Spanish gender rewrite: (why it cannot be kept or None, the rewritten text or None).
+    A text without a gendered form for the reader stays as it is. A gendered one must be rewritten (`rewrite_text`:
+    text -> rewritten text or None): a failed rewrite is "gender" — a permanent text keeps no gendered form (M-f) —
+    and a rewritten text goes through the same checks as after the stream. Shared by the API and the paid eval."""
+    try:
+        if not rewrite.gendered({"summary": text}, lang):
+            return None, None
+        rewritten = rewrite_text(text)
+        if rewritten is None:
+            return "gender", None
+        return text_problem(rewritten, terms, lang), rewritten
+    except Exception:  # nothing after the stream may lose the finished text (as the reader, Fable I4)
+        log.exception("gender rewrite failed")
+        return "gender", None
 
 
 def used_up(spent: bool) -> dict:
@@ -131,16 +155,8 @@ def _summary_events(ctx, job: SummaryJob) -> Iterator[str]:
         reason = failure(text, outcome, terms, job.lang)
         rewritten = None
         if reason is None:
-            try:
-                if rewrite.gendered({"summary": text}, job.lang):
-                    rewritten = rewrite_paragraphs(ctx, job.lang, text, terms)
-                    if rewritten is None:
-                        reason = "gender"  # a permanent text keeps no gendered form: not saved unrewritten (M-f)
-                    else:  # the same checks as after the stream, on the text that is going to be kept
-                        reason = text_problem(rewritten, terms, job.lang)
-            except Exception:  # nothing after the stream may lose the finished text (as the reader, Fable I4)
-                log.exception("gender rewrite failed")
-                reason = "gender"
+            reason, rewritten = after_rewrite(text, terms, job.lang,
+                                              lambda t: rewrite_paragraphs(ctx, job.lang, t, terms))
         if reason == "length":
             log.warning("summary length out of range: %s words", check.word_count(text))
         elif reason is None and not check.length_ok(rewritten or text, check.SUMMARY_WORDS):

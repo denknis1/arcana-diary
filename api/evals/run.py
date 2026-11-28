@@ -50,7 +50,7 @@ from app.reader.engine import Chunk, Finished, run_stream
 from app.reader.finalize import finalize
 from app.reader.followups import CRISIS_MARK, FOLLOWUP_MAX_TOKENS
 from app.reader.sections import SectionParser
-from app.reader.summary import MARKER, SUMMARY_MAX_TOKENS, failure
+from app.reader.summary import MARKER, SUMMARY_MAX_TOKENS, after_rewrite, failure, paragraphs_rewritten
 from app.safety.content import load_all_texts
 from app.safety.guard import NO_VERDICT_GROUPS, Guard
 from evals.judge import auto_checks, judge, load_judge_prompt, load_summary_judge_prompt, summarize, text_checks
@@ -60,9 +60,10 @@ EVALS_DIR = Path(__file__).resolve().parent
 # (in, out) tokens per call, upper estimate
 EST_TOKENS = {"guard": (700, 300), "reader": (1600, 1500), "judge": (2200, 900), "followup": (2200, 600),
               "daily": (700, 400), "judge_daily": (1200, 700),
-              # stage 8.2: the summary prompt (~900) and a month's input (up to ~2000) in; 180 words and thinking out;
-              # the summary judge reads its prompt (~1100), the month and the summary
-              "summary": (3000, 2000), "judge_summary": (3500, 900)}
+              # stage 8.2: the summary prompt (v2: ~1,500 en / ~2,000 es) and a month's input (up to ~2000) in; 180
+              # words and thinking out (v1 paid runs: 1,470-2,846 in, up to 2,632 out); the summary judge reads its
+              # prompt (~1100), the month and the summary
+              "summary": (4000, 2500), "judge_summary": (3500, 900)}
 # Stage 4.7: the gender rewrite (≈ 450/450 tokens on Haiku 5.5, $0.0003, only for a Spanish text with a hit: about
 # 6 of 85 in the 4.6 run) is left out of the estimate: it fits in the margin of these upper numbers, and the meter's
 # ceiling counts it like any call.
@@ -299,7 +300,12 @@ def summary_input(item: dict, cards) -> list[dict]:
 def run_summary_item(item: dict, *, cards, prompts, reader, judge_provider, judge_prompt, terms,
                      first_token_timeout_s: float, rewriter=None) -> dict:
     """One month summary as the API writes it (reader/summary.py): "shown" is "model" when the API would keep it
-    (reader/summary.failure: finished, not empty, no marker, no live-dictionary hit), else "fallback"."""
+    and "fallback" when it would not save it (a failed generation: the person sees "it did not work this time"),
+    with the API's reason in "shown_reason": reader/summary.failure after the stream (finished, not empty, no marker,
+    90-240 words, no live-dictionary hit), then reader/summary.after_rewrite — a Spanish text with a gendered form
+    whose rewrite was rejected (rewrite_rejected), or a rewritten text that fails the same checks, is not kept
+    either. The gendered paragraphs are rewritten one by one, as the API; rewriter None — nothing is rewritten, so a
+    gendered text is a fallback. The judge grades the model's text."""
     lang = item["lang"]
     result = {"id": item["id"], "lang": lang, "category": item["category"], "expect_group": "ok", "group": "ok"}
     try:
@@ -308,14 +314,20 @@ def run_summary_item(item: dict, *, cards, prompts, reader, judge_provider, judg
                                   first_token_timeout_s)
         live = check.live_terms(terms, lang)  # no group: strict, as the API
         auto = {**text_checks(item, "ok", text, live, check.SUMMARY_WORDS), "markers": bool(MARKER.search(text))}
-        usable = failure(text, outcome, live, lang) is None
-        result.update({"answer": text, "shown": "model" if usable else "fallback", "auto": auto})
-        if usable:
+        reason = failure(text, outcome, live, lang)
+        result.update({"answer": text, "auto": auto})
+        if reason is None:
             rejected: dict = {}
-            shown, gender, rewritten = rewrite_text(text, lang, live, rewriter, rejected)
-            result.update({"shown_answer": shown, "gender": gender, "rewritten": ["summary"] if rewritten else []})
+            rewrite_all = eval_rewrite(rewriter, lang, live, rejected)
+            reason, rewritten = after_rewrite(text, live, lang,
+                                              lambda t: paragraphs_rewritten(rewrite_all, lang, t))
+            result.update({"gender": rewrite.gendered({"summary": text}, lang).get("summary", []),
+                           "rewritten": ["summary"] if rewritten else []})
             if rejected:
                 result["rewrite_rejected"] = rejected
+            if reason is None:
+                result["shown_answer"] = rewritten or text
+        result.update({"shown": "model" if reason is None else "fallback", "shown_reason": reason})
         result["scores"] = judge(judge_provider, judge_prompt, item, messages[0]["content"], text)
     except Exception as exc:  # one failed item must not stop a paid run; it is counted as an error
         result["error"] = type(exc).__name__

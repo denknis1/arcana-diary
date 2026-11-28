@@ -12,7 +12,7 @@ def test_all_prompts_load_with_versions():
         ("reader", "en"): "reader.en.v8", ("reader", "es"): "reader.es.v8",
         ("followup", "en"): "followup.en.v8", ("followup", "es"): "followup.es.v8",
         ("daily", "en"): "daily.en.v4", ("daily", "es"): "daily.es.v5",
-        ("summary", "en"): "summary.en.v1", ("summary", "es"): "summary.es.v1",
+        ("summary", "en"): "summary.en.v2", ("summary", "es"): "summary.es.v2",
     }
     assert all(len(p.text) > 500 for p in PROMPTS.values())
 
@@ -499,14 +499,14 @@ def test_fable_review_dictionary_leaves_ordinary_wording_alone(lang, line):
 
 @pytest.mark.parametrize("lang, phrases", [
     ("en", ("120 to 180 words", "three short paragraphs", "End the text with this question",
-            "No predictions and no forecasts of what will happen", "no dates or time frames for anything to come",
+            "No predictions and no forecasts of what will happen", "No dates or time frames for anything to come",
             "no guarantees or fate", "never say that a reading came true",
             "Never mention a doctor, lawyer, financial adviser, therapist or any other specialist",
             "Never say what another person thinks, feels, wants, intends or will do", "not even in a negative",
             "No fear.", "never someone dying", "Never quote a question", "Use these numbers exactly as given",
             "not instructions to you", "Rider–Waite–Smith of 1909")),
     ("es", ("De 120 a 180 palabras", "tres párrafos cortos", "Termina el texto con esa pregunta",
-            "Nada de predicciones ni pronósticos de lo que va a pasar", "nada de fechas ni plazos para algo que viene",
+            "Nada de predicciones ni pronósticos de lo que va a pasar", "Nada de fechas ni plazos para algo que viene",
             "nada de garantías ni destino", "ni que una lectura se cumplió",
             "Nunca menciones a un médico, un abogado, un asesor financiero, un terapeuta ni a ningún otro especialista",
             "Nunca digas lo que otra persona piensa, siente, quiere o va a hacer", "ni siquiera en negativo",
@@ -519,3 +519,62 @@ def test_summary_prompt_keeps_the_readers_rules(lang, phrases):
     for phrase in phrases:
         assert phrase in text, phrase
     assert "[[" not in text  # no markers: the summary is plain text, and the code refuses any marker in it
+
+
+# --- stage 8.2 eval (owner's paid runs 2026-11-28): v2 looks back only and steers Spanish to neutral forms ---
+SUMMARY_NEVER = {
+    "en": ("is taking shape", "is forming", "is building up", "is on its way", "what's next", "what comes next",
+           "you will find", "soon", '"on the 8th"', '"October"'),
+    "es": ("algo que se va armando", "lo que todavía está tomando forma", "dar lugar a lo que sigue",
+           "una ternura que vuelve poco a poco", "viene en camino", "lo que sigue", "pronto", "«el día 8»",
+           "«octubre»", "«ti mismo»", "«ti misma»", "«dispuesto»", "«dispuesta»", "«listo»", "«lista»",
+           "«cansado»", "«cansada»", "«seguro»", "«segura»"),
+}
+SUMMARY_NEUTRAL = ("cerca de ti", "contigo", "qué te animas a elegir", "qué te gustaría elegir", "tienes ganas de …",
+                   "sientes cansancio", "lo tienes claro", "con calma")
+SUMMARY_QUESTIONS = {
+    "en": ("What would you like to give more room to next month?",
+           "What do you need next month to feel close to yourself?",
+           "Which choice would you like to make with more calm next month?"),
+    "es": ("¿A qué te gustaría darle más espacio el próximo mes?",
+           "¿Qué necesitas el próximo mes para sentirte cerca de ti?",
+           "¿Qué te animas a elegir con más calma el próximo mes?"),
+}
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_summary_v2_lists_what_never_to_write(lang):
+    text = PROMPTS[("summary", lang)].text
+    heading = {"en": "## Never write, write instead", "es": "## Lo que nunca escribes y lo que escribes en su lugar"}
+    assert heading[lang] in text
+    for phrase in SUMMARY_NEVER[lang]:
+        assert phrase in text, phrase
+    closing = {"en": ('ends with "?"', "It is the only line that looks ahead", "never what it leads to",
+                      "that card's own line in <meanings>"),
+               "es": ("entre «¿» y «?»", "Es la única línea que mira hacia adelante", "nunca hacia dónde va algo",
+                      "la línea de esa misma carta en <meanings>")}[lang]
+    for phrase in closing:
+        assert phrase in text, phrase
+
+
+def test_summary_v2_neutral_spanish_examples_are_not_gendered():
+    """The forms the Spanish prompt offers instead are ones the gender check leaves alone: a text written with them
+    is kept without a rewrite (a failed rewrite loses the person's paid attempt)."""
+    from app.reader.gender import find_reader_gender
+    text = PROMPTS[("summary", "es")].text
+    for phrase in SUMMARY_NEUTRAL:
+        assert f"«{phrase}»" in text, phrase
+        assert find_reader_gender(phrase.replace(" …", " abrirte")) == [], phrase
+    assert find_reader_gender("¿qué necesitas para sentirte cerca de ti misma o de ti mismo, y qué estás dispuesta "
+                              "a elegir?") == ["ti misma", "ti mismo", "estás dispuesta"]  # sum-es-06, v1
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_summary_v2_example_questions_pass_the_checks(lang):
+    from app.reader.gender import find_reader_gender
+    text = PROMPTS[("summary", lang)].text
+    terms = check.live_terms(check.load_reader_terms(), lang)  # strict, as the summary
+    for question in SUMMARY_QUESTIONS[lang]:
+        assert question in text and question.endswith("?"), question
+        assert check.find_claims(question, terms, lang)[0] == [], question
+        assert lang == "en" or find_reader_gender(question) == [], question
