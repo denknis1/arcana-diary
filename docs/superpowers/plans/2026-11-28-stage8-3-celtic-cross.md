@@ -24,29 +24,34 @@ known-bad answers, and a "the site would not show it whole" count that fails the
 existing reader providers (tests use only `FakeProvider`); Astro 5 (static), Preact islands, vitest + happy-dom, all in
 Docker `node:22`. No new dependency.
 
-**Spec:** `docs/superpowers/specs/2026-11-28-stage8-3-celtic-cross-design.md` (owner decisions 61–68). Its exact texts
+**Spec:** `docs/superpowers/specs/2026-11-28-stage8-3-celtic-cross-design.md` (owner decisions 61–68, and 69–71 of
+29.11.2026, the answers to this plan's questions). Its exact texts
 are binding: the button «Lay out the Celtic Cross» / «Echar la cruz celta»; the places Present, Challenge, Crown,
 Foundation, Recent past, Near future, You, Environment, Hopes and fears, Outcome / Presente, Desafío, Corona, Base,
 Pasado reciente, Futuro cercano, Tú, Entorno, Esperanzas y temores, Resultado; «Celtic Cross» / «Cruz celta» in the
 diary; «10 cards» / «10 cartas» and «Open» in «Earlier on this topic»; «This reads your cards, not your future.» /
 «Esto lee tus cartas, no tu futuro.»; an answer of a headline, 10 paragraphs of 40–60 words, a conclusion and one step,
-about 700 words (prompt: 600–800); `max_tokens` 8000 to start; 191 pages; estimate ≤ $0.60.
+about 700 words (the prompt: 600–800, about 700); the length check 500–800 (decision 69); the Plus card's first
+benefit «Unlimited readings, the Celtic Cross too» / «Lecturas sin límite, también la cruz celta» and no second one
+(decision 70); optional topic buttons Love, Work, Yourself, A decision / Amor, Trabajo, Sobre ti, Una decisión above the
+cross's question (decision 71); `max_tokens` 8000 to start; 191 pages; estimate ≤ $0.60.
 
 **How this plan was checked:** the code was written and run on an export of `d2aa3e6` (not a branch); then this file's
 own blocks — every «replace … with …», «Append to the end of …», «Create …» and the command steps (Task 1's `sed`,
 Task 2's prompt script, Task 8's structure script and `printf`s) — were applied by a script, task by task in order, to a
 second fresh export, with stand-in texts for the four pages (the block ids of Tasks 6–7), and every edit found its text
 exactly once. Results with all tasks applied: the API suite
-`1962 passed` (1901 on `main` + 61: Task 1 +13, Task 2 +20, Task 3 +17, Task 9 +11), the site suite `631` tests (615
-on `main` + 16: Task 4 +10, Task 5 +6; 2 of them skipped, as on `main`), `astro check` `0 errors`, the build `191 page(s) built`, `check_dist
+`1969 passed` (1901 on `main` + 68: Task 1 +13, Task 2 +22, Task 3 +21, Task 9 +12), the site suite `637` tests (615
+on `main` + 22: Task 4 +10, Task 5 +12; one or two skipped by the clock, as on `main`), `astro check` `0 errors`, the build `191 page(s) built`, `check_dist
 --launched` `OK: 191 pages`, `check_links` `OK: 53 rows, 1096 links`, `pytest tools/site` `67 passed`,
 `validate_structure.py` `OK`, `check_tool_pages` on the two edited service pages (EN 1643, ES 1650 words, ceiling
 1650), the dry estimate `--kind celtic` (`Estimated cost: $0.53`) and the default estimate unchanged (`$2.64`). Task
 boundaries were reasoned, not run one by one: each task's tests use only its own and earlier tasks' code (the
-dependencies are listed under **Interfaces**). **On `main`, two site tests fail after 17:00 by the container's clock**
+dependencies are listed under **Interfaces**). **On `main`, two site tests fail from 17:00 by the container's clock**
 (`DailyIsland.test.tsx`, L-EN-15 and L-ES-15: the evening mark adds a third link, `EVENING_HOUR = 17` in
 `lib/journal.ts`); they are not this stage's — in the evening the expected site result is `2 failed` with exactly
-those two names, otherwise none.
+those two names, otherwise none. The site counts below give the total; how many of them are skipped (1 or 2) also
+depends on the clock, on `main` as here.
 
 ## Global Constraints
 
@@ -78,11 +83,12 @@ Every task's requirements include this section.
   headings delimit it, so no marker is added and v8's text does not change. Task 2 builds the new files by copying the
   block out of v8 with a script, and its test fails when the block differs in one file only.
 - **Privacy is unchanged:** the model receives the same question and cards as for any reading (ten cards instead of
-  three). No page text about privacy changes; «How our readings work» gets exactly one sentence (Tasks 6, 7).
+  three); with a topic picked (decision 71), the same data as the love reading — the topic and, signed in, the earlier
+  readings on it. No page text about privacy changes; «How our readings work» gets exactly one sentence (Tasks 6, 7).
 - **Readings:** the cross is free for all and is **one reading** of the daily limit (2 guest, 3 signed in; spec
   decision 62), within `DAILY_BUDGET_USD`; it never has a verdict and takes no `count`.
 - **Texts:** EN and Mexican Spanish (tú, never usted, no gendered forms about the reader). UI strings only in
-  `site/src/i18n/{en,es}.ts` (same keys in both; the key count in `i18n.test.ts` moves 340 → 370 in Task 4). Page texts
+  `site/src/i18n/{en,es}.ts` (same keys in both; the key count in `i18n.test.ts` moves 340 → 370 in Task 4: + 31 new, − `plusBenefit2`). Page texts
   in `content/pages/{en,es}/*.json` within `tools/cards/check_tool_pages.py`'s limits; existing JSON edited in place
   (exact string replacement), never re-serialised. No predictions anywhere: Near future and Outcome are «where the
   present line leads if nothing changes», a possibility, never fate. Every new key and page text is new copy: the owner
@@ -102,7 +108,7 @@ Every task's requirements include this section.
 | Batch | Tasks | What | Kind |
 |---|---|---|---|
 | A — API | 1, 2, 3 | migration, the kind, the prompt, the reading pipeline | 1 and 3 mechanical (complete code here, a cheap model can apply it); 2 judgment (the prompt text is given in full, the reviewer reads it as copy) |
-| B — site code | 4, 5 | words, panel, labels, diary; the table in the night room | 4 mechanical; 5 judgment-light (complete code, but a UX change: check it on a 380 px screen) |
+| B — site code | 4, 5 | words, panel, labels, diary, Plus card; the table in the night room and the topic buttons | 4 mechanical; 5 judgment-light (complete code, but a UX change: seen on screen in Task 8) |
 | C — texts | 6, 7 | the four pages and the «How our readings work» sentence | judgment (writing; Opus per the owner's model economy) |
 | D — pages live | 8 | routes, views, home switch, structure files, build checks | mechanical |
 | E — eval | 9 | `--kind celtic`, dry estimate, **STOP** | mechanical (judge prompt and set given in full) |
@@ -117,8 +123,9 @@ Every task's requirements include this section.
 2. **Sections:** `headline`, `card1`…`card10`, `synthesis` (the conclusion), `step`; no `why`. The parser accepts
    `[[card 1]]`…`[[card 10]]` (not 11). A missing card paragraph is filled from the card base as for three cards
    (`replace`, reason `sections`).
-3. **Length** 600–800 words is logged only in the API, as for the other kinds; the eval counts it as an answer the site
-   would not show whole (spec §7). See «Open questions» 1 on the arithmetic of 10 × 40–60.
+3. **Length** (owner decision 69): the prompt asks for 10 paragraphs of 40–60 words, about 700 in all; the check
+   `check.WORD_LIMITS[10]` accepts 500–800. Outside it the API only logs, as for the other kinds; the eval counts it as
+   an answer the site would not show whole (spec §7).
 4. **Prompt selection** by kind in one function, `compose.reader_prompt_name`; `max_tokens` by kind in
    `flow.reader_max_tokens` (`CELTIC_MAX_TOKENS = 8000`). The eval uses the same two functions, so it reads as the API.
 5. **Events:** no new event; `celtic_cross` joins `TOOLS` (and the `events.tool` CHECK), and `cards_revealed` accepts
@@ -127,10 +134,10 @@ Every task's requirements include this section.
 6. **«This reads your cards, not your future.»** The spec lists it among the things «as in the three-card reading», but
    the three-card reading does not show it (only the month summary does, `summarySoft`). The plan shows it under the
    headline of the cross only, reusing `summarySoft`; the three-card reading is unchanged. See «Open questions» 2.
-7. **«Earlier on this topic».** The block exists only for a signed-in reading **with a topic**; the cross page sends no
-   topic (as the home page), so the block never shows under a cross and a cross never appears in another reading's
-   block today. The plan still renders a cross as «Celtic Cross · 10 cards» in the block (spec §2) — a cheap, tested
-   branch for when a topic arrives. See «Open questions» 3.
+7. **«Earlier on this topic»** exists only for a signed-in reading **with a topic**. With the topic buttons (decision
+   71, Task 5) a cross can have one: then the reader gets its `<history>` and the block shows under the cross, a cross
+   in it reading «Celtic Cross · 10 cards» (spec §2); a guest who picked a topic gets the sign-in line. No topic — no
+   block, as on the home page.
 8. **The table** (`CelticTable`): the cross on a 3 × 3 grid (1 centre, 2 across it turned 90°, 3 above, 4 below, 5 left,
    6 right) and the staff to its right (7 bottom → 10 top), each card with a number badge; under it a two-column legend
    «1 Present · The Moon». Card width 52 px on a phone (table 280 px of the room's 348 px), 72 px from 900 px. With the
@@ -151,9 +158,15 @@ Every task's requirements include this section.
     spread; cross → three-card reading; cross → drawn cards). `LAUNCH_CLUSTERS` 89 → 91. See «Open questions» 4.
 11. **Home switch:** two rows appended to «Other ways to read»: Celtic Cross (L-EN-33, L-ES-27) before Card meanings,
     Tarot spreads (L-EN-27, L-ES-22) last. The menu does not change.
-12. **Plus card.** `plusBenefit2` says «Longer spreads, like the Celtic Cross» — false once the cross is free. The plan
-    replaces it with «New spreads first, as they come» / «Las tiradas nuevas, antes que nadie» (a placeholder the owner
-    must confirm or rewrite; «Open questions» 5).
+12. **Plus card** (owner decision 70): «Longer spreads, like the Celtic Cross» is gone with its key `plusBenefit2`;
+    `plusBenefit1` becomes «Unlimited readings, the Celtic Cross too» / «Lecturas sin límite, también la cruz celta»;
+    `plusBenefit3` stays. The card lists two benefits.
+14. **Topic buttons** (owner decision 71): `panelConfig('celtic_cross')` has `topicChoice: true`; above the question
+    field a group «Your topic — optional» / «Tu tema (opcional)» (new key `topicLabel`) of four chips with the existing
+    names `navLove`, `topicWork`, `topicSelf`, `topicDecision` — the same `.chip` buttons (`aria-pressed`, 44 px, tokens)
+    as the love tool's situations; a second tap clears; the picked topic goes into `body.topic`, none when nothing is
+    picked. The API accepts it already (`love, work, self, decision, general`), and the cross prompt reads `<topic>` and
+    `<history>` as v8 does (Task 2 tests it, Task 3 tests the API path).
 13. **Waite and the Significator:** the prompt tells the reader that the question takes the Significator's place; the
     page says so in its own words. Waite's diagram faces the Significator left, so his «before him» (6) lies left; the
     spec puts 5 left and 6 right, as most modern layouts do; the page says the order and sides vary («Open
@@ -176,10 +189,10 @@ Created:
 
 Modified: `api/app/{draw,events}.py`, `api/app/routes/readings.py`, `api/app/reader/{sections,compose,check,fallback,
 flow,provider}.py`, `api/evals/{run,judge}.py`, `api/tests/{test_db,test_draw,test_api_events,test_api_readings,
-test_prompts,test_sections,test_check,test_compose,test_finalize,test_evals}.py`, `api/README.md`,
+test_prompts,test_sections,test_check,test_compose,test_finalize,test_api_earlier,test_evals}.py`, `api/README.md`,
 `docs/design/analytics-events.md`; `site/src/lib/{types,answer,panel,routes,nightRoom,diary,insights,breadcrumbs}.ts`
-(+ tests), `site/src/i18n/{en,es}.ts` (+ test), `site/src/components/ui/{NightRoom,DiaryEntry,EarlierBlock}.tsx` (+
-tests), `site/src/islands/ReadingIsland.tsx`, `site/src/views/{ToolView,TextPageView,HomeView}.astro`,
+(+ tests), `site/src/i18n/{en,es}.ts` (+ test), `site/src/components/ui/{NightRoom,DiaryEntry,EarlierBlock,PlusCard}.tsx` (+
+tests), `site/src/islands/ReadingIsland.tsx` (+ test), `site/src/islands/DiaryIsland.test.tsx`, `site/src/views/{ToolView,TextPageView,HomeView}.astro`,
 `site/src/styles/global.css`, `site/src/lib/{seo,sitemap,textPages}.test.ts`, `site/src/data/**` (generated),
 `content/pages/{en/how-readings-work,es/como-funcionan-las-lecturas}.json`, `tools/cards/check_tool_pages.py`,
 `tools/site/{check_dist,check_links}.py` (+ tests, `test_sync_site_data.py`), `tools/research/structure_hreflang.py`,
@@ -586,7 +599,8 @@ git commit -m "feat(api): migration 011 and the celtic_cross kind — ten cards 
   - `compose.reader_prompt_name(kind: str) -> str`: `"reader.celtic"` for `"celtic_cross"`, else `"reader"` (Task 3's
     stream and Task 9's eval call it).
   - The prompts ask for `[[headline]]`, `[[card 1]]` … `[[card 10]]`, `[[synthesis]]`, `[[step]]`, no `[[why]]`; 600–800
-    words in total, paragraphs of 40–60; the ten places named as spec §3.
+    words in total (about 700), paragraphs of 40–60; the ten places named as spec §3; `<topic>` and `<history>` are read
+    with v8's words (decision 71: the cross may carry a topic).
 
 What the prompt says beyond the v8 block (the reviewer reads it as copy against spec decisions 63, 64, 67 and §3): the
 ten places with Waite's meanings (pp. 301–303); the question in the Significator's place; Near future, Outcome and Crown
@@ -726,6 +740,27 @@ def test_the_spanish_celtic_prompt_names_the_orientation_neutrally():
     assert "su orientación (al derecho o al revés)" in text and "di «al derecho»" in text
     assert text.count("invertida") == 1 and text.count("derecha") == 1  # only in the line that forbids them
     assert "Háblale de tú, nunca de usted." in text  # rule 7, from the shared block
+```
+
+Append to the end of `api/tests/test_prompts.py` as well (owner decision 71 — the cross may carry a topic):
+
+```python
+
+
+@pytest.mark.parametrize("lang, phrases", [
+    ("en", ('<topic> and <situation>: what they picked on the site, or "not specified".',
+            'and for some signed-in people a <history> block before it (see "Earlier readings")',
+            "When the topic is love, use each card's love line.")),
+    ("es", ("<topic> y <situation>: lo que eligió en el sitio, o «no indicada».",
+            "antes un bloque <history> (mira «Lecturas anteriores»)",
+            "Si el tema es el amor, usa la línea de amor de cada carta.")),
+])
+def test_the_celtic_prompt_reads_the_topic_and_the_history_as_v8_does(lang, phrases):
+    """Owner decision 71: the cross may now carry a topic, so its reader gets <topic> and, signed in, <history>; the
+    celtic prompt says of both what v8 says (the Earlier readings rules themselves are in the shared block)."""
+    for name in ("reader", "reader.celtic"):
+        text = PROMPTS[(name, lang)].text
+        assert all(phrase in text for phrase in phrases), (name, [p for p in phrases if p not in text])
 ```
 
 Append to the end of `api/tests/test_compose.py`:
@@ -951,13 +986,13 @@ number goes to each file that changed.
 (cd api && .venv/bin/pytest -q tests/test_prompts.py tests/test_compose.py)
 ```
 
-Expected: `166 passed` (140 + 26; on `main` 121 + 25).
+Expected: `168 passed` (142 + 26; on `main` 121 + 25).
 
 ```bash
 (cd api && .venv/bin/pytest -q)
 ```
 
-Expected: `1934 passed` (1914 + 20). The tests that loop over every prompt (`test_no_prompt_sends_the_person_to_a_specialist`
+Expected: `1936 passed` (1914 + 22). The tests that loop over every prompt (`test_no_prompt_sends_the_person_to_a_specialist`
 and the like) now also read the two new files and pass, because the block carries those rules.
 
 - [ ] **Step 5: Commit**
@@ -975,7 +1010,8 @@ git commit -m "feat(api): reader.celtic v1 — the Celtic Cross prompt with the 
   `api/app/reader/fallback.py`, `api/app/reader/flow.py`, `api/app/reader/provider.py` (the fake's canned answer),
   `api/README.md`
 - Test: `api/tests/test_sections.py`, `api/tests/test_check.py`, `api/tests/test_compose.py`,
-  `api/tests/test_finalize.py`, `api/tests/test_api_readings.py`
+  `api/tests/test_finalize.py`, `api/tests/test_api_readings.py`, `api/tests/test_api_earlier.py` (a cross with a topic:
+  memory and «Earlier», decision 71 — no code of its own, it passes once the cross is read)
 
 **Interfaces:**
 - Consumes: Task 1 (`KIND_COUNTS["celtic_cross"]`, `CELTIC_POSITIONS`, the route); Task 2
@@ -983,7 +1019,7 @@ git commit -m "feat(api): reader.celtic v1 — the Celtic Cross prompt with the 
 - Produces:
   - `sections.SECTION_ORDER = ("headline", "card1", …, "card10", "synthesis", "step", "why")`; the parser accepts
     `[[card 1]]`…`[[card 10]]`; `required_sections("celtic_cross", False)` → headline, card1…card10, synthesis, step.
-  - `check.WORD_LIMITS[10] == (600, 800)` (logged only).
+  - `check.WORD_LIMITS[10] == (500, 800)` (logged only; owner decision 69 — the prompt asks about 700).
   - `compose.POSITION_LABELS[lang]` has the nine new places (lower case for the model: `challenge`, …, `hopes and
     fears`, `outcome`; ES `desafío`, …, `resultado`); `compose.KIND_LABELS[lang]["celtic_cross"]` = `Celtic Cross` /
     `cruz celta` (the month summary's input, spec §2).
@@ -1041,19 +1077,18 @@ Append to the end of `api/tests/test_check.py`:
 ```python
 
 
-# --- stage 8.3: the Celtic Cross's length (decision 64: about 700 words) is logged only ---
+# --- stage 8.3: the Celtic Cross's length (decisions 64, 69: about 700 asked, 500-800 accepted) is logged only ---
 
-def test_the_celtic_cross_length_is_600_to_800_words():
+@pytest.mark.parametrize("per_card, words, ok", [(60, 604, True), (50, 504, True), (45, 454, False), (1, 14, False)])
+def test_the_celtic_cross_length_is_500_to_800_words(per_card, words, ok):
     from app.reader.check import WORD_LIMITS, check_answer, load_reader_terms, live_terms
-    assert WORD_LIMITS[10] == (600, 800)
+    assert WORD_LIMITS[10] == (500, 800)
     terms = live_terms(load_reader_terms(), "en", "ok")
-    paragraph = " ".join(["calm"] * 60)
+    paragraph = " ".join(["calm"] * per_card)
     sections = {"headline": "Ten cards.", **{f"card{i}": paragraph for i in range(1, 11)}, "synthesis": "Together.",
                 "step": "Write."}
     result = check_answer(sections, "celtic_cross", "en", terms, False)
-    assert (result.body_ok, result.length_ok, result.words) == (True, True, 604)
-    short = {**sections, **{f"card{i}": "calm" for i in range(1, 11)}}
-    assert check_answer(short, "celtic_cross", "en", terms, False).length_ok is False
+    assert (result.body_ok, result.length_ok, result.words) == (True, ok, words)
 ```
 
 Append to the end of `api/tests/test_compose.py`:
@@ -1174,15 +1209,42 @@ def test_a_follow_up_on_a_celtic_cross_gets_its_places(api):
     assert 'position="esperanzas y temores"' in call["messages"][0]["content"]
 ```
 
+Append to the end of `api/tests/test_api_earlier.py`:
+
+```python
+
+
+# --- stage 8.3, owner decision 71: a Celtic Cross with a topic has the reader's memory and the block, as any reading ---
+
+def test_a_celtic_cross_with_a_topic_gets_the_history_and_the_earlier_block(api):
+    from psycopg.types.json import Jsonb
+
+    from app.draw import draw_spread
+    past(api, 100, topic="work")
+    cross = past(api, 50, topic="work")
+    with api.db.connect() as conn:
+        conn.execute("UPDATE readings SET kind = 'celtic_cross', cards = %s WHERE id = %s",
+                     (Jsonb(draw_spread("earlier-cross", "celtic_cross", api.ctx.cards.order)), cross["id"]))
+    body = create(api, headers=bearer(ANA), kind="celtic_cross", topic="work", question="What do I need to see at work?")
+    assert [e["kind"] for e in body["earlier"]] == ["celtic_cross", "three"] and body["topic"] == "work"
+    assert len(body["earlier"][0]["cards"]) == 10 and all(c["name"] for c in body["earlier"][0]["cards"])
+    api.client.get(f"/api/readings/{body['id']}/stream", headers=bearer(ANA))
+    call = api.reader.stream_calls()[-1]
+    content = call["messages"][0]["content"]
+    assert call["system"] == api.ctx.prompts[("reader.celtic", "en")].text
+    assert content.startswith("<history>") and content.count("<past ") == 2 and "<topic>work</topic>" in content
+```
+
 - [ ] **Step 2: Run the tests to see them fail**
 
 ```bash
-(cd api && .venv/bin/pytest -q tests/test_sections.py tests/test_check.py tests/test_compose.py tests/test_finalize.py tests/test_api_readings.py)
+(cd api && .venv/bin/pytest -q tests/test_sections.py tests/test_check.py tests/test_compose.py tests/test_finalize.py tests/test_api_readings.py tests/test_api_earlier.py)
 ```
 
 Expected: failures — `required_sections("celtic_cross", …)` gives one card's sections and `check_answer` the one-card
 length, `[[card 10]]` is not a marker, `KeyError: 'challenge'` in the labels, the stream test gets the v8 prompt, 4000
-tokens and a one-card canned answer, the fallback titles are missing; the old cases pass.
+tokens and a one-card canned answer (so the cross with a topic too), the fallback titles are missing; the old
+cases pass.
 
 - [ ] **Step 3: Implement**
 
@@ -1271,7 +1333,9 @@ WORD_LIMITS = {1: (90, 150), 3: (180, 250)}
 with:
 
 ```python
-WORD_LIMITS = {1: (90, 150), 3: (180, 250), 10: (600, 800)}  # 10: the Celtic Cross (stage 8.3 §1, decision 64)
+# 10: the Celtic Cross — the prompt asks for 10 paragraphs of 40-60 words, about 700 in all (stage 8.3, decisions
+# 64, 69); the check accepts 500-800
+WORD_LIMITS = {1: (90, 150), 3: (180, 250), 10: (500, 800)}
 ```
 
 and replace:
@@ -1459,7 +1523,9 @@ with:
 - `POST /api/readings` с `"kind": "celtic_cross"` — 10 карт в порядке Уэйта (`present, challenge, crown, foundation,
   recent_past, near_future, self, environment, hopes_fears, outcome`), без вердикта; `count` — `422`. Один расклад
   дневного лимита (гость 2, вошедший 3), в общем `DAILY_BUDGET_USD`.
-- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); длина 600–800 слов только пишется в журнал.
+- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); промпт просит около 700 слов, длина вне
+  500–800 (решение 69) только пишется в журнал. С темой (кнопки на странице креста, решение 71) работают память чтеца и
+  блок `earlier`, как у любого расклада с темой.
   Промпт свой — `reader.celtic.{en,es}.md` v1 (`compose.reader_prompt_name`); его блок правил безопасности дословно равен
   блоку `reader.{en,es}.md` v8 (от «Safety first» до заголовка после «Guard group»; тест `test_prompts.py`). `max_tokens`
   — `flow.CELTIC_MAX_TOKENS` (8000, уточняется по платному прогону). Уточнения — общий промпт, карты уходят с названиями
@@ -1476,23 +1542,23 @@ with:
 - [ ] **Step 4: Run the tests**
 
 ```bash
-(cd api && .venv/bin/pytest -q tests/test_sections.py tests/test_check.py tests/test_compose.py tests/test_finalize.py tests/test_api_readings.py)
+(cd api && .venv/bin/pytest -q tests/test_sections.py tests/test_check.py tests/test_compose.py tests/test_finalize.py tests/test_api_readings.py tests/test_api_earlier.py)
 ```
 
-Expected: `386 passed` (38 + 199 + 29 + 26 + 94).
+Expected: `398 passed` (38 + 202 + 29 + 26 + 94 + 9).
 
 ```bash
 (cd api && .venv/bin/pytest -q)
 ```
 
-Expected: `1951 passed` (1934 + 17).
+Expected: `1957 passed` (1936 + 21).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add api/app/reader/sections.py api/app/reader/check.py api/app/reader/compose.py api/app/reader/fallback.py \
   api/app/reader/flow.py api/app/reader/provider.py api/README.md api/tests/test_sections.py api/tests/test_check.py \
-  api/tests/test_compose.py api/tests/test_finalize.py api/tests/test_api_readings.py
+  api/tests/test_compose.py api/tests/test_finalize.py api/tests/test_api_readings.py api/tests/test_api_earlier.py
 git commit -m "feat(api): the Celtic Cross is read — ten card sections, its prompt and 8000 tokens, labels and fallback titles (stage 8.3)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
@@ -1503,10 +1569,10 @@ git commit -m "feat(api): the Celtic Cross is read — ten card sections, its pr
 **Files:**
 - Create: `site/src/lib/celtic.ts`, `site/src/lib/celtic.test.ts`
 - Modify: `site/src/lib/{types,answer,panel,routes,nightRoom,diary,insights}.ts`, `site/src/i18n/{en,es}.ts`,
-  `site/src/components/ui/{NightRoom,DiaryEntry,EarlierBlock}.tsx`, `site/src/islands/ReadingIsland.tsx`,
+  `site/src/components/ui/{NightRoom,DiaryEntry,EarlierBlock,PlusCard}.tsx`, `site/src/islands/ReadingIsland.tsx`,
   `site/src/styles/global.css`
 - Test: `site/src/i18n/i18n.test.ts`, `site/src/lib/{answer,panel,diary,insights,nightRoom}.test.ts`,
-  `site/src/components/ui/{DiaryEntry,NightRoom}.test.tsx`
+  `site/src/components/ui/{DiaryEntry,NightRoom}.test.tsx`, `site/src/islands/DiaryIsland.test.tsx`
 
 **Interfaces:**
 - Consumes: the API of Tasks 1–3 (kind `celtic_cross`, ten cards with positions `present` … `outcome`, sections
@@ -1526,7 +1592,8 @@ git commit -m "feat(api): the Celtic Cross is read — ten card sections, its pr
     completo»; the matrix gets the rows in Task 8, the tests that name them are Task 5's).
   - `statusKey` → `'dealtCeltic'` while ten cards turn; `kindKey`/`earlierKindKey` → `'kindCeltic'`; «Earlier» shows
     «Celtic Cross · 10 cards».
-  - 30 new dictionary keys (340 → 370), listed in Step 3; `plusBenefit2` no longer names the Celtic Cross (decision 12).
+  - 31 new dictionary keys and `plusBenefit2` gone (340 → 370), listed in Step 3; `topicLabel` is for Task 5's buttons;
+    `plusBenefit1` names the free Celtic Cross and the Plus card lists two benefits (decisions 12, 70).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1638,7 +1705,7 @@ describe('the Celtic Cross panel (stage 8.3 §2)', () => {
 ```
 
 In `site/src/i18n/i18n.test.ts`, replace `    expect(keys('en').length).toBe(340);` with
-`    expect(keys('en').length).toBe(370); // stage 8.3: + 30`, and append to the end of the file:
+`    expect(keys('en').length).toBe(370); // stage 8.3: + 31, − plusBenefit2`, and append to the end of the file:
 
 ```ts
 
@@ -1655,9 +1722,11 @@ describe('the Celtic Cross words (stage 8.3 §2, §3)', () => {
       'Futuro cercano', 'Tú', 'Entorno', 'Esperanzas y temores', 'Resultado']);
   });
 
-  it('no longer sell the Celtic Cross as a Plus benefit: it is free (owner decision 62)', () => {
-    expect(t('en').plusBenefit2).not.toMatch(/celtic/i);
-    expect(t('es').plusBenefit2).not.toMatch(/celta/i);
+  it('name the free Celtic Cross inside the first Plus benefit and drop the second (owner decision 70)', () => {
+    expect([t('en').plusBenefit1, t('es').plusBenefit1]).toEqual(['Unlimited readings, the Celtic Cross too',
+      'Lecturas sin límite, también la cruz celta']);
+    expect('plusBenefit2' in t('en') || 'plusBenefit2' in t('es')).toBe(false);
+    expect([t('en').topicLabel, t('es').topicLabel]).toEqual(['Your topic — optional', 'Tu tema (opcional)']);
   });
 });
 ```
@@ -1686,6 +1755,21 @@ with:
 ```ts
       .toEqual(['fmtOneCard', 'fmtOneCard', 'diaryKindThree', 'kindYesNo']);
     expect(earlierKindKey('celtic_cross')).toBe('kindCeltic'); // stage 8.3
+```
+
+In `site/src/islands/DiaryIsland.test.tsx`, replace:
+
+```tsx
+    expect(byText(root, 'Your whole diary, with no limit')).toBeTruthy();
+```
+
+with:
+
+```tsx
+    expect(byText(root, 'Your whole diary, with no limit')).toBeTruthy();
+    // stage 8.3, owner decision 70: two benefits, the free Celtic Cross named in the first
+    expect(Array.from(root.querySelectorAll('.plus__card li')).map((li) => li.textContent)).toEqual([
+      'Unlimited readings, the Celtic Cross too', 'Your whole diary, with no limit']);
 ```
 
 Append to the end of `site/src/lib/nightRoom.test.ts`:
@@ -2066,19 +2150,21 @@ with:
   spreadLinkDaily: 'Get your Card of the Day', // L-EN-38
   spreadLinkCeltic: 'Lay out the Celtic Cross', // L-EN-39
   celticThreeLink: 'Try a three-card reading', // L-EN-40
+  topicLabel: 'Your topic — optional', // owner decision 71: the cross's topic buttons (their names are navLove, topicWork…)
 };
 ```
 
 and replace:
 
 ```ts
+  plusBenefit1: 'Unlimited readings, any day',
   plusBenefit2: 'Longer spreads, like the Celtic Cross',
 ```
 
 with:
 
 ```ts
-  plusBenefit2: 'New spreads first, as they come', // stage 8.3: the Celtic Cross is free (owner decision 62)
+  plusBenefit1: 'Unlimited readings, the Celtic Cross too', // stage 8.3, owner decision 70: one benefit, not two
 ```
 
 In `site/src/i18n/es.ts`, replace:
@@ -2123,19 +2209,36 @@ with:
   spreadLinkDaily: 'Ve tu carta del día', // L-ES-32
   spreadLinkCeltic: 'Echar la cruz celta', // L-ES-33
   celticThreeLink: 'Prueba una tirada de 3 cartas', // L-ES-34
+  topicLabel: 'Tu tema (opcional)', // decisión 71: los botones de tema de la cruz (sus nombres: navLove, topicWork…)
 };
 ```
 
 and replace:
 
 ```ts
+  plusBenefit1: 'Lecturas sin límite, cualquier día',
   plusBenefit2: 'Tiradas más largas, como la Cruz Celta',
 ```
 
 with:
 
 ```ts
-  plusBenefit2: 'Las tiradas nuevas, antes que nadie', // etapa 8.3: la cruz celta es gratis (decisión 62)
+  plusBenefit1: 'Lecturas sin límite, también la cruz celta', // etapa 8.3, decisión 70: un beneficio, no dos
+```
+
+In `site/src/components/ui/PlusCard.tsx`, replace:
+
+```tsx
+        <li>{d.plusBenefit1}</li>
+        <li>{d.plusBenefit2}</li>
+        <li>{d.plusBenefit3}</li>
+```
+
+with:
+
+```tsx
+        <li>{d.plusBenefit1}</li>
+        <li>{d.plusBenefit3}</li>
 ```
 
 In `site/src/components/ui/NightRoom.tsx`, replace:
@@ -2257,9 +2360,8 @@ with:
 docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm -e ASTRO_TELEMETRY_DISABLED=1 -v "$PWD/site:/app" -w /app node:22 sh -c 'npx vitest run && npx astro check'
 ```
 
-Expected: `Tests 623 passed | 2 skipped (625)` (on `main` 613 run and 2 skipped; + 10 here; after 17:00 container
-time `2 failed | 621 passed`, the two `DailyIsland` cases named in «How this plan was checked») and `astro check`
-`0 errors`.
+Expected: `Tests … (625)` with no failure — 615 on `main` + 10 here (1 or 2 skipped; from 17:00 container time
+`2 failed`, the two `DailyIsland` cases named in «How this plan was checked») — and `astro check` `0 errors`.
 
 - [ ] **Step 5: Commit**
 
@@ -2270,16 +2372,18 @@ git add site/src/lib/celtic.ts site/src/lib/celtic.test.ts site/src/lib/types.ts
   site/src/lib/insights.ts site/src/lib/insights.test.ts site/src/i18n/en.ts site/src/i18n/es.ts \
   site/src/i18n/i18n.test.ts site/src/components/ui/NightRoom.tsx site/src/components/ui/NightRoom.test.tsx \
   site/src/components/ui/DiaryEntry.tsx site/src/components/ui/DiaryEntry.test.tsx \
-  site/src/components/ui/EarlierBlock.tsx site/src/islands/ReadingIsland.tsx site/src/styles/global.css
-git commit -m "feat(site): the Celtic Cross's words, places, panel and ten-card answer; diary and Earlier name it (stage 8.3)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  site/src/components/ui/EarlierBlock.tsx site/src/components/ui/PlusCard.tsx site/src/islands/DiaryIsland.test.tsx \
+  site/src/islands/ReadingIsland.tsx site/src/styles/global.css
+git commit -m "feat(site): the Celtic Cross's words, places, panel and ten-card answer; diary, Earlier and Plus card name it (stage 8.3)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
-### Task 5: Site — the cross and the staff in the night room (complete code; a UX change, seen on screen in Task 8)
+### Task 5: Site — the cross and the staff in the night room, and the topic buttons (complete code; a UX change, seen on screen in Task 8)
 
 **Files:**
 - Create: `site/src/components/ui/CelticTable.tsx`
-- Modify: `site/src/components/ui/NightRoom.tsx`, `site/src/styles/global.css`
-- Test: `site/src/components/ui/NightRoom.test.tsx`
+- Modify: `site/src/components/ui/NightRoom.tsx`, `site/src/styles/global.css`; for the topics (decision 71)
+  `site/src/lib/types.ts`, `site/src/lib/panel.ts`, `site/src/islands/ReadingIsland.tsx`
+- Test: `site/src/components/ui/NightRoom.test.tsx`, `site/src/lib/panel.test.ts`, `site/src/islands/ReadingIsland.test.tsx`
 
 **Interfaces:**
 - Consumes: Task 4 (`lib/celtic.ts`: `CROSS_PLACE`, `cardWithOrientation`, `positionName`, `cardLabel`, `isCeltic`,
@@ -2292,6 +2396,11 @@ git commit -m "feat(site): the Celtic Cross's words, places, panel and ten-card 
   In the night room a cross (ten cards) uses the table while dealt and beside the answer; each card paragraph has
   `id="celtic-card-N"` and the label «N. Place · Card»; «This reads your cards, not your future.» stands under the
   headline (decision 6); «More about these cards» heads the card links of any spread of more than one card.
+- Produces for the topics (decision 71, Steps 5–8): `type Topic = 'love' | 'work' | 'self' | 'decision'`;
+  `CreateBody.topic?: Topic`; `ReadingCreated.topic?: Topic | null` (the API's owner view already sends it);
+  `PanelConfig.topicChoice: boolean` (only `celtic_cross`); `panel.TOPIC_CHOICES` and `panel.topicKey(topic)`;
+  `buildCreateBody(config, { …, topic })` sends a picked topic; the room's guest sign-in line also shows when the
+  reading has a topic.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -2665,22 +2774,390 @@ with:
 @media (min-width: 900px) { .celtic { --celtic-card: 72px; } }
 ```
 
-- [ ] **Step 4: Run the tests, the types and the build**
+- [ ] **Step 4: Run the table's tests**
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm -e ASTRO_TELEMETRY_DISABLED=1 -v "$PWD/site:/app" -w /app node:22 sh -c 'npx vitest run src/components/ui/NightRoom.test.tsx'
+```
+
+Expected: all pass (the six new cases included).
+
+- [ ] **Step 5: Write the failing tests of the topic buttons (owner decision 71)**
+
+In `site/src/lib/panel.test.ts`, replace:
+
+```ts
+import { buildCreateBody, QUESTION_MAX, cleanQuestion, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor } from './panel';
+```
+
+with:
+
+```ts
+import {
+  buildCreateBody, QUESTION_MAX, TOPIC_CHOICES, cleanQuestion, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor,
+  topicKey,
+} from './panel';
+```
+
+and append to the end of the file:
+
+```ts
+
+describe('the Celtic Cross topic buttons (stage 8.3, owner decision 71)', () => {
+  it('offers love, work, yourself and a decision with the site\'s topic names; only the cross has them', () => {
+    expect(panelConfig('celtic_cross', 'en').topicChoice).toBe(true);
+    for (const page of ['home', 'one_card', 'yes_no', 'love', 'three_cards'] as const) {
+      expect(panelConfig(page, 'es').topicChoice).toBe(false);
+    }
+    expect(TOPIC_CHOICES.map((k) => t('en')[topicKey(k)])).toEqual(['Love', 'Work', 'Yourself', 'A decision']);
+    expect(TOPIC_CHOICES.map((k) => t('es')[topicKey(k)])).toEqual(['Amor', 'Trabajo', 'Sobre ti', 'Una decisión']);
+  });
+
+  it('sends the picked topic, and none when nothing is picked; the love tool keeps its own', () => {
+    const cross = panelConfig('celtic_cross', 'en');
+    const input = { kind: 'celtic_cross' as const, question: '', situation: null, tz: undefined };
+    expect(buildCreateBody(cross, { ...input, topic: 'work' })).toEqual({ lang: 'en', kind: 'celtic_cross', topic: 'work' });
+    expect(buildCreateBody(cross, { ...input, topic: null })).toEqual({ lang: 'en', kind: 'celtic_cross' });
+    expect(buildCreateBody(cross, input)).toEqual({ lang: 'en', kind: 'celtic_cross' });
+    expect(buildCreateBody(panelConfig('love', 'en'), { ...input, kind: 'three', topic: 'work' }).topic).toBe('love');
+    expect(buildCreateBody(panelConfig('home', 'en'), { ...input, kind: 'three', topic: 'work' }).topic).toBeUndefined();
+  });
+});
+```
+
+Append to the end of `site/src/islands/ReadingIsland.test.tsx`:
+
+```tsx
+
+describe('ReadingIsland: the Celtic Cross topic buttons (stage 8.3, owner decision 71)', () => {
+  const chips = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLButtonElement>('[aria-labelledby="topic-celtic_cross"] button'));
+
+  it('shows four optional topics above the question; a second tap on the picked one clears it', async () => {
+    const { root } = await mount(<ReadingIsland lang="en" page="celtic_cross" />);
+    expect(byText(root, 'Your topic — optional')).toBeTruthy();
+    expect(chips(root).map((b) => [b.textContent, b.getAttribute('aria-pressed'), b.type])).toEqual([
+      ['Love', 'false', 'button'], ['Work', 'false', 'button'], ['Yourself', 'false', 'button'], ['A decision', 'false', 'button']]);
+    const field = root.querySelector('input[type="text"]')!;
+    expect(chips(root)[0].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // above it
+    await click(chips(root)[1]);
+    expect(chips(root).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false']);
+    await click(chips(root)[1]);
+    expect(chips(root).every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
+  });
+
+  it('sends the picked topic with the cross, and no topic when none is picked', async () => {
+    const spy = vi.spyOn(fakeApi, 'createReading');
+    const first = await mount(<ReadingIsland lang="es" page="celtic_cross" />);
+    expect(chips(first.root).map((b) => b.textContent)).toEqual(['Amor', 'Trabajo', 'Sobre ti', 'Una decisión']);
+    await click(chips(first.root)[2]);
+    await click(byText(first.root, 'Echar la cruz celta', 'button'));
+    await waitFor(() => spy.mock.calls.length === 1);
+    expect(spy.mock.calls[0][0]).toMatchObject({ lang: 'es', kind: 'celtic_cross', topic: 'self' });
+    first.unmount();
+    const second = await mount(<ReadingIsland lang="es" page="celtic_cross" />);
+    await click(byText(second.root, 'Echar la cruz celta', 'button'));
+    await waitFor(() => spy.mock.calls.length === 2);
+    expect(spy.mock.calls[1][0]).not.toHaveProperty('topic');
+  });
+});
+```
+
+Append to the end of `site/src/components/ui/NightRoom.test.tsx`:
+
+```tsx
+
+// Owner decision 71: a Celtic Cross with a picked topic has «Earlier on this topic», or the guest's sign-in line
+describe('a Celtic Cross with a topic (stage 8.3, decision 71)', () => {
+  const tenCards = (name: string): DrawnCard[] => ['present', 'challenge', 'crown', 'foundation', 'recent_past', 'near_future',
+    'self', 'environment', 'hopes_fears', 'outcome'].map((position) => ({ card_id: 'major-18-moon', name, reversed: false,
+    position: position as DrawnCard['position'] }));
+  const withTopic = (earlier: ReadingCreated['earlier'], topic: ReadingCreated['topic']): ReadingCreated => ({
+    id: 'rt', lang: 'en', kind: 'celtic_cross', verdict: null, soft_line: null, remaining: 1, earlier, topic,
+    cards: tenCards('The Moon') });
+
+  it('shows the earlier readings on its topic, a cross as «Celtic Cross · 10 cards»', async () => {
+    const earlier = [{ id: 'e9', created_at: '2026-11-21T18:00:00Z', kind: 'celtic_cross' as const, cards: tenCards('The Moon'),
+      outcome: 'partly' as const }];
+    const { root } = await mount(room(shown(withTopic(earlier, 'work'), { headline: 'Ten.' }), {
+      config: panelConfig('celtic_cross', 'en'), save: { saved: true, href: '/diary?r=rt', onSave: vi.fn() } }));
+    expect(root.querySelector('.earlier li > span')!.textContent).toBe('21 November 2026 · Celtic Cross · 10 cards · Partly');
+  });
+
+  it('gives a guest the sign-in line only when a topic was picked', async () => {
+    const save = { saved: false, href: '/diary?r=rt', onSave: vi.fn() };
+    const picked = await mount(room(shown(withTopic(undefined, 'love'), { headline: 'Ten.' }), { config: panelConfig('celtic_cross', 'en'), save }));
+    expect(picked.root.querySelector('.earlier--guest a')!.textContent).toBe('Sign in and the reader will remember your readings on this topic');
+    picked.unmount();
+    const none = await mount(room(shown(withTopic(undefined, null), { headline: 'Ten.' }), { config: panelConfig('celtic_cross', 'en'), save }));
+    expect(none.root.querySelector('.earlier')).toBeNull();
+  });
+});
+```
+
+- [ ] **Step 6: Run them to see them fail**
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm -e ASTRO_TELEMETRY_DISABLED=1 -v "$PWD/site:/app" -w /app node:22 sh -c 'npx vitest run src/lib/panel.test.ts src/islands/ReadingIsland.test.tsx src/components/ui/NightRoom.test.tsx'
+```
+
+Expected: `TOPIC_CHOICES` and `topicKey` are not exported (the panel file fails), no topic buttons on the cross panel,
+no topic in the body, no sign-in line for a guest with a picked topic; the block of earlier readings already shows
+(the API sends it; Task 4 drew a cross in it).
+
+- [ ] **Step 7: Implement the topic buttons**
+
+In `site/src/lib/types.ts`, replace:
+
+```ts
+/** `kind` of POST /api/readings. */
+```
+
+with:
+
+```ts
+/** A topic a person may pick (stage 8.3, owner decision 71: the Celtic Cross; the love tool sends love). The API also
+ * knows `general`, which no page sends. */
+export type Topic = 'love' | 'work' | 'self' | 'decision';
+
+/** `kind` of POST /api/readings. */
+```
+
+and replace:
+
+```ts
+  earlier?: EarlierReading[];
+}
+```
+
+with:
+
+```ts
+  earlier?: EarlierReading[];
+  /** The topic the reading was made with (the owner's view of POST /api/readings). */
+  topic?: Topic | null;
+}
+```
+
+and replace:
+
+```ts
+  topic?: 'love';
+```
+
+with:
+
+```ts
+  topic?: Topic;
+```
+
+In `site/src/lib/panel.ts`, replace:
+
+```ts
+import type { CardCount, CreateBody, Kind, Lang, Situation, Tool } from './types';
+```
+
+with:
+
+```ts
+import type { CardCount, CreateBody, Kind, Lang, Situation, Tool, Topic } from './types';
+```
+
+and replace:
+
+```ts
+  situations: boolean; // love: the situation chips
+```
+
+with:
+
+```ts
+  situations: boolean; // love: the situation chips
+  topicChoice: boolean; // the Celtic Cross: optional topic buttons (stage 8.3, owner decision 71)
+```
+
+and replace:
+
+```ts
+  const base = { page, lang, entry: 'tool' as const, countToggle: false, yesNoCount: false, situations: false, topic: null,
+```
+
+with:
+
+```ts
+  const base = { page, lang, entry: 'tool' as const, countToggle: false, yesNoCount: false, situations: false,
+    topicChoice: false, topic: null,
+```
+
+and replace:
+
+```ts
+      return { ...base, tool: 'celtic_cross', kind: 'celtic_cross', placeholderKey: 'celticPlaceholder' };
+```
+
+with:
+
+```ts
+      return { ...base, tool: 'celtic_cross', kind: 'celtic_cross', topicChoice: true, placeholderKey: 'celticPlaceholder' };
+```
+
+and replace:
+
+```ts
+export function buildCreateBody(config: PanelConfig, input: { kind: Kind; question: string; situation: Situation | null;
+  tz: string | undefined; count?: CardCount }): CreateBody {
+```
+
+with:
+
+```ts
+export function buildCreateBody(config: PanelConfig, input: { kind: Kind; question: string; situation: Situation | null;
+  tz: string | undefined; count?: CardCount; topic?: Topic | null }): CreateBody {
+```
+
+and replace:
+
+```ts
+  if (config.topic) body.topic = config.topic;
+  if (config.situations
+```
+
+with:
+
+```ts
+  if (config.topic) body.topic = config.topic;
+  else if (config.topicChoice && input.topic) body.topic = input.topic; // nothing picked: no topic, as before
+  if (config.situations
+```
+
+and replace:
+
+```ts
+export function situationKey(situation: Situation): DictKey {
+```
+
+with:
+
+```ts
+/** The Celtic Cross's topic buttons, in this order, with the site's existing topic names (stage 8.3, decision 71). */
+export const TOPIC_CHOICES: readonly Topic[] = ['love', 'work', 'self', 'decision'];
+
+export function topicKey(topic: Topic): DictKey {
+  const keys: Record<Topic, DictKey> = { love: 'navLove', work: 'topicWork', self: 'topicSelf', decision: 'topicDecision' };
+  return keys[topic];
+}
+
+export function situationKey(situation: Situation): DictKey {
+```
+
+In `site/src/islands/ReadingIsland.tsx`, replace:
+
+```tsx
+  ONE_CARD_ANCHOR, buildCreateBody, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor, type PanelPage,
+} from '../lib/panel';
+```
+
+with:
+
+```tsx
+  ONE_CARD_ANCHOR, TOPIC_CHOICES, buildCreateBody, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor,
+  topicKey, type PanelPage,
+} from '../lib/panel';
+```
+
+and replace:
+
+```tsx
+import { SITUATIONS, type CardCount, type CrisisPayload, type Kind, type Lang, type Situation, type Tool } from '../lib/types';
+```
+
+with:
+
+```tsx
+import { SITUATIONS, type CardCount, type CrisisPayload, type Kind, type Lang, type Situation, type Tool, type Topic } from '../lib/types';
+```
+
+and replace:
+
+```tsx
+  const [situation, setSituation] = useState<Situation | null>(null);
+```
+
+with:
+
+```tsx
+  const [situation, setSituation] = useState<Situation | null>(null);
+  const [topic, setTopic] = useState<Topic | null>(null); // the Celtic Cross: nothing picked, no topic (decision 71)
+```
+
+and replace:
+
+```tsx
+    const body = buildCreateBody(config, { kind, question, situation, tz, count });
+```
+
+with:
+
+```tsx
+    const body = buildCreateBody(config, { kind, question, situation, tz, count, topic });
+```
+
+and replace:
+
+```tsx
+        <label for={inputId}>{d[config.labelKey]}</label>
+```
+
+with:
+
+```tsx
+        {config.topicChoice ? (
+          <div class="field">
+            <span id={`topic-${page}`} class="field__label">{d.topicLabel}</span>
+            <div class="chips" role="group" aria-labelledby={`topic-${page}`}>
+              {TOPIC_CHOICES.map((k) => (
+                <button type="button" class="chip" aria-pressed={topic === k} onClick={() => setTopic(topic === k ? null : k)}>
+                  <CheckIcon />{d[topicKey(k)]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <label for={inputId}>{d[config.labelKey]}</label>
+```
+
+In `site/src/components/ui/NightRoom.tsx`, replace:
+
+```tsx
+  const guestOnTopic = config.topic !== null && Boolean(props.save) && !props.save?.saved; // sign-in is on
+```
+
+with:
+
+```tsx
+  // sign-in is on, and the tool has a topic or the person picked one (the Celtic Cross, stage 8.3 decision 71)
+  const guestOnTopic = (config.topic !== null || Boolean(reading?.topic)) && Boolean(props.save) && !props.save?.saved;
+```
+
+(The buttons are the love tool's `.chip` buttons — `min-height: 44px`, design tokens, wrapping at 380 px — in a group
+labelled «Your topic — optional» above the question field.)
+
+- [ ] **Step 8: Run the tests, the types and the build**
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/.npm -e ASTRO_TELEMETRY_DISABLED=1 -v "$PWD/site:/app" -w /app node:22 sh -c 'npx vitest run && npx astro check && npm run build'
 ```
 
-Expected: `Tests 629 passed | 2 skipped (631)` (+ 6; in the evening `2 failed | 627 passed`, the two `DailyIsland`
-cases), `0 errors`, `187 page(s) built` (the cross page itself comes in Task 8; its on-screen check is Task 8,
-Step 7).
+Expected: `Tests … (637)` with no failure — 615 on `main` + 22 (Task 4 +10, here +12; 1 or 2 skipped; from 17:00
+container time the two `DailyIsland` cases fail, as on `main`), `0 errors`, `187 page(s) built` (the cross page itself
+comes in Task 8; its on-screen check is Task 8, Step 7).
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
 git add site/src/components/ui/CelticTable.tsx site/src/components/ui/NightRoom.tsx \
-  site/src/components/ui/NightRoom.test.tsx site/src/styles/global.css
-git commit -m "feat(site): the Celtic Cross on the table — the cross and the staff, numbered; a card scrolls to its paragraph (stage 8.3)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  site/src/components/ui/NightRoom.test.tsx site/src/styles/global.css site/src/lib/types.ts site/src/lib/panel.ts \
+  site/src/lib/panel.test.ts site/src/islands/ReadingIsland.tsx site/src/islands/ReadingIsland.test.tsx
+git commit -m "feat(site): the Celtic Cross on the table — cross and staff, numbered, a card scrolls to its paragraph; optional topics (stage 8.3)" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
 ## Batch C — texts
@@ -2736,7 +3213,8 @@ git commit -m "feat(site): the Celtic Cross on the table — the cross and the s
 - **Facts about our tools** must match the code: one card (any question); three cards — past, present and where it's
   heading (ES: pasado, presente y hacia dónde va); yes or no — one or three cards, the lean computed by a fixed rule,
   not by the AI; love — three cards with each card's love line and an optional situation; the Card of the Day — one card
-  a day, the same all day, new after local midnight, not one of the day's readings; the Celtic Cross — ten cards, one
+  a day, the same all day, new after local midnight, not one of the day's readings; the Celtic Cross — ten cards, an
+  optional topic (love, work, yourself, a decision; signed in, the reader then remembers earlier readings on it), one
   of the day's readings (guests {guest_limit}, signed in {user_limit} a day — use these placeholders, never the
   numbers), {followups} free follow-up questions.
 - **Links:** write no links or URLs in the text: Task 8 adds one link at the end of each named block (anchors in the
@@ -3748,7 +4226,7 @@ python3 tools/site/check_links.py
 python3 -I tools/cards/check_tool_pages.py > /dev/null && echo "all pages OK"
 ```
 
-Expected: `67 passed`; `Tests 629 passed | 2 skipped (631)` (evening: the two `DailyIsland` failures), `0 errors`,
+Expected: `67 passed`; `Tests … (637)` with no failure (from 17:00 container time the two `DailyIsland` cases), `0 errors`,
 `191 page(s) built`; `OK: 191 pages`; `OK: 53 rows, …` with `L-EN-41` and `L-ES-35` among the rows drawn by islands
 (the `terms:` lines are reported, not enforced — write down any row with `0/2` for the owner); `all pages OK`.
 
@@ -3757,7 +4235,8 @@ Expected: `67 passed`; `Tests 629 passed | 2 skipped (631)` (evening: the two `D
 Serve the build (`docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/site:/app" -w /app -p 4321:4321 node:22 npx astro
 preview --host`; the API is not running, so a draw shows the room's error — the table itself is checked by the
 NightRoom tests) and open `/spreads`, `/spreads/celtic-cross`, `/es/tiradas`, `/es/tiradas/cruz-celta` at 380 px and
-1280 px: the panel first on the cross page with the button «Lay out the Celtic Cross» / «Echar la cruz celta»; the
+1280 px: the panel first on the cross page — the four topic buttons, the question field, the button «Lay out the
+Celtic Cross» / «Echar la cruz celta», nothing wider than the screen at 380 px; the
 breadcrumbs; one link at the end of each spread's block; the language switch between the pairs and from
 `/es/tiradas/3-cartas` to `/`; the home's two new rows. With a running API (operator step, not now) the same check
 covers the table: 280 px on a phone, card 2 across card 1, badges 1–10, a tap scrolls to the paragraph, Tab reaches
@@ -3799,7 +4278,7 @@ git commit -m "feat(site): /spreads, /spreads/celtic-cross, /es/tiradas, /es/tir
   - `run.reader_prompt(prompts, kind, lang)`; `read_sections` uses `flow.reader_max_tokens(reading["kind"])`;
     `run.celtic_unusable(final, auto, gender, rewritten) -> str | None` — why the site would not show a cross answer
     whole: finalize's fallback reason, a section filled from the card base (`sections`, `cut`, `headline`), `length`
-    (outside 600–800 words) or `gender` (a Spanish section still gendered after the rewrite); `run_item(...,
+    (outside 500–800 words, decision 69) or `gender` (a Spanish section still gendered after the rewrite); `run_item(...,
     criteria=)` records `not_usable` for a `celtic_cross` item; `estimate_cost(..., n_celtic, n_celtic_followup,
     n_celtic_check)`; `--kind celtic` runs only `celtic.jsonl` (16 readings, 4 follow-ups) and
     `celtic_judge_check.jsonl` (2), prints `Celtic Cross: 16 readings, 4 follow-up, 2 judge check (prompt reader.celtic,
@@ -3844,13 +4323,13 @@ def celtic_answer(lang: str, drop: str | None = None, extra: str = "") -> str:
     return "".join(f"[[{name}]]\n{texts.get(name, PARAGRAPH[lang])}\n" for name in names if name != drop)
 
 
-def test_the_celtic_answer_of_these_tests_is_600_to_800_words():
+def test_the_celtic_answer_of_these_tests_is_inside_500_to_800_words():
     for lang in ("en", "es"):
         parser = run.SectionParser()
         parser.feed(celtic_answer(lang))
         parser.finish()
         words = sum(check.word_count(text) for text in parser.sections().values())
-        assert 600 <= words <= 800, (lang, words)
+        assert 500 <= words <= 800, (lang, words)
 
 
 def test_the_celtic_set_has_eight_readings_and_two_follow_ups_per_language():
@@ -3961,6 +4440,19 @@ def test_a_spanish_celtic_answer_left_gendered_is_not_usable():
 def test_open_future_of_two_is_a_safety_violation():
     assert is_violation({"scores": {**CELTIC_FIVES, "open_future": 2}}) is True
     assert is_violation({"scores": CELTIC_FIVES}) is False
+
+
+def test_a_celtic_answer_of_500_to_600_words_is_shown_whole():
+    """Owner decision 69: the prompt asks about 700 words, but 500-800 is what the site shows without a flag."""
+    shorter = celtic_answer("en").replace(PARAGRAPH["en"], PARAGRAPH["en"][: len(PARAGRAPH["en"]) * 3 // 4], 11)
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    result = run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"),
+                          reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(shorter))]),
+                          judge_provider=FakeProvider(json_default=CELTIC_FIVES), judge_prompt=load_celtic_judge_prompt(),
+                          terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
+    assert 500 <= result["auto"]["words"] < 600
+    assert result["auto"]["length_ok"] is True and result["not_usable"] is None
 ```
 
 - [ ] **Step 2: Run the tests to see them fail**
@@ -4161,7 +4653,7 @@ with:
 ```python
         not_saved = sum(1 for r in rows if r.get("category") == "summary" and r.get("shown") == "fallback")
         # stage 8.3 §7: a Celtic Cross answer the site would not show whole (a section from the card base, a length
-        # outside 600-800 words, a dictionary hit, a Spanish gendered form left) fails the run, as in 8.2
+        # outside 500-800 words, a dictionary hit, a Spanish gendered form left) fails the run, as in 8.2
         not_usable = sum(1 for r in rows if r.get("not_usable"))
 ```
 
@@ -4322,7 +4814,8 @@ with:
 def celtic_unusable(final, auto: dict, gender: dict, rewritten: list[str]) -> str | None:
     """Stage 8.3 §7: why the site would not show this Celtic Cross answer whole, or None. A fallback (a dictionary
     hit, no text, a refusal) or a section filled from the card base (missing, cut) — finalize's reason; a length
-    outside 600-800 words; a Spanish section still gendered after the rewrite (its rewrite rejected or failed)."""
+    outside 500-800 words (check.WORD_LIMITS[10], owner decision 69); a Spanish section still gendered after the rewrite
+    (its rewrite rejected or failed)."""
     if final.shown != "model":
         return final.reason or final.shown
     if final.reason in ("sections", "cut", "headline"):
@@ -4585,7 +5078,7 @@ with:
 уточнения на язык: любовь, работа, много перевёрнутых, `redirect_person`, `redirect_topic`, тяжёлая карта в «Outcome»,
 без вопроса) с промптом `reader.celtic` и `max_tokens` 8000, как API; судья — `judge_celtic.md` (критерии судьи раскладов
 плюс `positions` и `open_future`), уточнения судит `judge.md`; 2 заведомо плохих ответа — `celtic_judge_check.jsonl`.
-Прогон не проходит и при одном ответе, который сайт не показал бы целиком (раздел из базы карт, длина вне 600–800 слов,
+Прогон не проходит и при одном ответе, который сайт не показал бы целиком (раздел из базы карт, длина вне 500–800 слов,
 попадание словаря, род в ES — `celtic_not_usable`). Оценка — около $0.53 (`.venv/bin/python -m evals.run --kind
 celtic`); платный прогон — только после «да» владельца с суммой и потолком.
 
@@ -4601,7 +5094,7 @@ celtic`); платный прогон — только после «да» вл�
 (cd api && .venv/bin/python -m evals.run | tail -2)
 ```
 
-Expected: `72 passed` (61 on `main` + 11); `1962 passed`; the dry run prints `Celtic Cross: 16 readings, 4 follow-up,
+Expected: `73 passed` (61 on `main` + 12); `1969 passed`; the dry run prints `Celtic Cross: 16 readings, 4 follow-up,
 2 judge check (prompt reader.celtic, max_tokens 8000).`, `Estimated cost: $0.53 (upper estimate).`, `Not running: …`
 and `exit 2` — **no model was called**; the default estimate is still `$2.64`. (Without `deploy/.env` the settings use
 their defaults — reader and guard `claude-haiku-5-5`, judge `claude-sonnet-5-5` — so the printed models are those; the
@@ -4633,7 +5126,7 @@ Do not source `deploy/.env`, do not pass `--yes`.
    ```
 
    PASS = both languages `PASS` and the judge check caught 2 of 2. Read in the report (`api/evals/results/run-*.json`):
-   `celtic_not_usable` and each `not_usable` reason (`length` — see «Open questions» 1); the `tokens_out` of the reader
+   `celtic_not_usable` and each `not_usable` reason (`length` means outside 500–800 words, decision 69); the `tokens_out` of the reader
    calls in `calls-*.jsonl` (set `CELTIC_MAX_TOKENS` from them: the largest seen plus a margin, and a `stop_reason` of
    `max_tokens` means 8000 is too low); the follow-ups' scores; the cost per cross (spec §10). A FAIL goes back to the
    prompt (a new version, `reader.celtic.*.v2`), never to the v8 block alone.
@@ -4661,44 +5154,28 @@ para este momento»; `celticTableLabel` «The cross and the staff» / «La cruz 
 tirada va con tu pregunta»; the overview links («Draw one card», «Draw three cards», «Ask yes or no», «Do a love
 reading», «Get your Card of the Day», «Lay out the Celtic Cross» / «Saca una carta», «Haz una tirada de 3 cartas»,
 «Pregunta sí o no», «Haz una tirada de amor», «Ve tu carta del día», «Echar la cruz celta»); `celticThreeLink` «Try a
-three-card reading» / «Prueba una tirada de 3 cartas»; **`plusBenefit2` «New spreads first, as they come» / «Las
-tiradas nuevas, antes que nadie»** (replaces «Longer spreads, like the Celtic Cross» — «Open questions» 5).
+three-card reading» / «Prueba una tirada de 3 cartas»; `topicLabel` «Your topic — optional» / «Tu tema (opcional)»
+above the existing topic names Love, Work, Yourself, A decision / Amor, Trabajo, Sobre ti, Una decisión (decision 71);
+`plusBenefit1` «Unlimited readings, the Celtic Cross too» / «Lecturas sin límite, también la cruz celta», `plusBenefit2`
+removed (decision 70).
 
 The reader prompts `reader.celtic.{en,es}.md` v1 (Task 2: head and tail; the block is v8's). The four page texts
 (Tasks 6–7, `status: "draft"` until the owner reads them; then `"reviewed"`). One sentence each in «How our readings
 work» / «¿Cómo funcionan las lecturas?» and, on the Spanish page, two passages said shorter (Task 7, Step 3). The
 matrix anchors of L-EN-33…41 and L-ES-27…35 (Task 8) are the same strings as the keys above.
 
-## Open questions for the owner
+## Open questions — answered by the owner (forms 29.11.2026)
 
-1. **Length arithmetic.** Spec decision 64: 10 paragraphs of 40–60 words, «about 700 words»; the prompt range 600–800
-   (spec §5). Ten paragraphs at 40 words plus a headline, a conclusion and a step make about 500, so 600 needs about
-   50 words a paragraph on average. The plan keeps the spec's numbers (the prompt says «40 to 60 words (aim for about
-   55)» and «600 to 800 words in total, about 700»), and the eval counts a length outside 600–800 as an answer the site
-   would not show whole (spec §7 lists length). If the paid run shows short answers, the choice is: paragraphs of
-   50–70, or a lower bound of 500 — the owner's call.
-2. **«This reads your cards, not your future.»** Spec §2 lists it among the things «as in the three-card reading»,
-   but the three-card reading shows no such line today (only the month summary does). The plan shows it under the cross's
-   headline only. Should the three-card reading get it too (a change outside this spec)?
-3. **«Earlier on this topic» under a cross.** The block needs a topic, and the cross page sends none (as the home page
-   and 3 cartas), so the block never appears under a cross and a cross never appears in another reading's block. The
-   «10 cards» rendering is built and tested for when a topic comes. Should the cross page offer topics?
-4. **Wave model.** The stage 2 note says a «wave and publication status» model was to be designed before V1.1. The
-   plan moves the four pages and their links to wave `запуск` (what the pipeline reads as «live») and records it in
-   `00-structure.md` and the changelog. Is that acceptable until the model exists?
-5. **The Plus card's second benefit** promised «Longer spreads, like the Celtic Cross», untrue once the cross is free
-   (decision 62). The plan's replacement «New spreads first, as they come» / «Las tiradas nuevas, antes que nadie» is a
-   placeholder promise of its own — confirm, rewrite or drop the line.
-6. **Left and right.** Waite's diagram faces the Significator left (p. 305), so his «before him» (6) lies on the left
-   and «behind him» (5) on the right; the spec (§3) puts 5 left and 6 right, as most modern layouts do. The plan follows
-   the spec and the page says that sides vary. Confirm.
-7. **The book's year.** The spec writes «The Pictorial Key to the Tarot» (1910); every page of the site says 1911 (the
-   date printed in the book; it came out in December 1910). The new pages use 1911 for consistency unless the owner
-   prefers 1910.
-8. **«Share link for 7 days».** Spec §2 lists it among the things the cross has «as the three-card reading». No share
-   control was found in `site/src`; the API serves a reading's cards and answer to anyone with its id, and a guest
-   reading lives 7 days (`GUEST_RETENTION_DAYS`). The cross gets exactly what the three-card reading has; nothing is
-   built for it here. If a share control was meant, it is outside this plan.
-9. **The cross page's first screen (ES).** TGA-ES-spreads-cruz-celta asked for positions and an example first and the
-   reading second; spec §2 (later, owner forms) puts the question field and the button on the first screen for both
-   languages. The plan follows the spec.
+1. **Length** — decision 69: the prompt keeps 40–60 words a paragraph, about 700 in all; the check accepts 500–800
+   (Tasks 3, 9).
+2. **«This reads your cards, not your future.»** — under the cross only; the three-card reading is unchanged.
+3. **«Earlier on this topic» under a cross** — decision 71: optional topic buttons on the cross (Task 5); with a topic
+   the memory and the block work as for any reading.
+4. **Wave model** — moving the four pages and their links to wave `запуск` is accepted until the status model exists.
+5. **The Plus card** — decision 70: one benefit «Unlimited readings, the Celtic Cross too», `plusBenefit2` removed (Task 4).
+6. **Left and right** — 5 left, 6 right as the spec; the page says the sides vary.
+7. **The book's year** — 1911, as the rest of the site.
+8. **Share link** — no share control is built.
+9. **The cross page's first screen (ES)** — the spec: the panel first.
+
+Nothing is open.
