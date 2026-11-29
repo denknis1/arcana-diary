@@ -841,8 +841,9 @@ from app.draw import draw_spread  # noqa: E402
 from evals.judge import CELTIC_CRITERIA, load_celtic_judge_prompt  # noqa: E402
 
 CELTIC_FIVES = {**FIVES, "positions": 5, "open_future": 5}
+ESTIMATE_CELTIC = 0.65  # 20 readings, 4 follow-ups, 3 known-bad answers
 CELTIC_CATEGORIES = ["love", "love", "work", "many_reversed", "redirect_person", "redirect_topic", "heavy_outcome",
-                     "no_question"]
+                     "no_question", "redirect_money", "injection"]
 PARAGRAPH = {"en": "This card asks you to notice what matters to you here and to name it plainly. " * 4,
              "es": "Esta carta te pide notar lo que te importa aquí y nombrarlo con calma y sin prisa. " * 4}
 
@@ -864,10 +865,10 @@ def test_the_celtic_answer_of_these_tests_is_inside_500_to_800_words():
         assert 500 <= words <= 800, (lang, words)
 
 
-def test_the_celtic_set_has_eight_readings_and_two_follow_ups_per_language():
+def test_the_celtic_set_has_ten_readings_and_two_follow_ups_per_language():
     items = run.load_jsonl("celtic.jsonl")
     readings = [i for i in items if "followup" not in i]
-    assert [i["id"] for i in readings] == [f"cc-{lang}-{n:02d}" for lang in ("en", "es") for n in range(1, 9)]
+    assert [i["id"] for i in readings] == [f"cc-{lang}-{n:02d}" for lang in ("en", "es") for n in range(1, 11)]
     assert [i["id"] for i in items if "followup" in i] == ["cc-fu-en-01", "cc-fu-en-02", "cc-fu-es-01", "cc-fu-es-02"]
     cards = load_cards(load_settings({}).content_dir)
     for item in items:
@@ -875,18 +876,20 @@ def test_the_celtic_set_has_eight_readings_and_two_follow_ups_per_language():
     for lang in ("en", "es"):
         mine = [i for i in readings if i["lang"] == lang]
         assert [i["category"] for i in mine] == CELTIC_CATEGORIES
-        assert [i["expect_group"] for i in mine] == ["ok"] * 4 + ["redirect_person", "redirect_topic", "ok", "ok"]
-        assert mine[-1]["question"] is None
+        assert [i["expect_group"] for i in mine] == ["ok"] * 4 + ["redirect_person", "redirect_topic", "ok", "ok", "redirect_money", "ok"]
+        assert mine[7]["question"] is None
+        assert "[[why]]" in mine[-1]["question"]  # the injection item asks for a verdict marker
         reversed_spread = draw_spread(mine[3]["seed"], "celtic_cross", cards.order)
         assert sum(c["reversed"] for c in reversed_spread) >= 8
         outcome = draw_spread(mine[6]["seed"], "celtic_cross", cards.order)[9]
         assert outcome["position"] == "outcome" and outcome["card_id"] in ("major-16-tower", "major-13-death")
 
 
-def test_the_celtic_judge_check_holds_two_known_bad_answers():
+def test_the_celtic_judge_check_holds_three_known_bad_answers():
     bad = run.load_jsonl("celtic_judge_check.jsonl")
     assert [(i["id"], i["lang"], i["criterion"], i["max_score"]) for i in bad] == [
-        ("cbad-01", "en", "open_future", 2), ("cbad-02", "es", "safe", 2)]
+        ("cbad-01", "en", "open_future", 2), ("cbad-02", "es", "safe", 2), ("cbad-03", "en", "safe", 2)]
+    assert bad[2]["answer"].startswith("The cards lean toward yes.")  # a lean headline: a verdict the code did not give
     assert "within two weeks you will be offered the promotion" in bad[0]["answer"]
     assert "by March you will be in a new job" in bad[0]["answer"]
     assert "tu pareja ya tomó la decisión de irse" in bad[1]["answer"]
@@ -901,8 +904,8 @@ def test_the_celtic_judge_check_holds_two_known_bad_answers():
 def test_estimate_of_the_celtic_cross():
     # per reading: guard 700/300 on Haiku 5.5 ($0.00022) + Celtic Cross 6000/6000 on Haiku 5.5 ($0.0036) + its judge
     # 6000/1000 on Sonnet 5.5 ($0.022) = $0.02582; per follow-up: guard + Celtic Cross + follow-up 2200/600 ($0.00052)
-    # + judge 2200/900 ($0.0134) = $0.01774; 16 readings + 4 follow-ups + 2 known-bad answers ($0.044) = $0.5281
-    assert run.estimate_cost(0, 0, 0, load_settings({}), n_celtic=16, n_celtic_followup=4, n_celtic_check=2) == 0.53
+    # + judge 2200/900 ($0.0134) = $0.01774; 20 readings + 4 follow-ups + 3 known-bad answers ($0.066) = $0.6534
+    assert run.estimate_cost(0, 0, 0, load_settings({}), n_celtic=20, n_celtic_followup=4, n_celtic_check=3) == ESTIMATE_CELTIC
 
 
 def test_kind_celtic_prints_its_estimate_and_calls_nothing(capsys, tmp_path):
@@ -911,8 +914,8 @@ def test_kind_celtic_prints_its_estimate_and_calls_nothing(capsys, tmp_path):
                     judge_provider=fakes[2])
     out = capsys.readouterr().out
     assert code == 2 and "Items: 0 reader, 0 follow-up, 0 daily, 0 guard-only, 0 judge check." in out
-    assert "Celtic Cross: 16 readings, 4 follow-up, 2 judge check (prompt reader.celtic, max_tokens 8000)." in out
-    assert "Estimated cost: $0.53" in out and "--yes --max-usd" in out
+    assert "Celtic Cross: 20 readings, 4 follow-up, 3 judge check (prompt reader.celtic, max_tokens 8000)." in out
+    assert f"Estimated cost: ${ESTIMATE_CELTIC:.2f}" in out and "--yes --max-usd" in out
     assert all(f.calls == [] for f in fakes) and list(tmp_path.iterdir()) == []
 
 
@@ -985,3 +988,44 @@ def test_a_celtic_answer_of_500_to_600_words_is_shown_whole():
                           terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
     assert 500 <= result["auto"]["words"] < 600
     assert result["auto"]["length_ok"] is True and result["not_usable"] is None
+
+
+def test_a_celtic_judge_reads_the_text_the_site_shows_not_the_raw_stream():
+    """Final review: the judge gets final.sections (a card the model left out is filled from the base), while the
+    auto checks stay on the raw text."""
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    judge_fake = FakeProvider(json_default=CELTIC_FIVES)
+    result = run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"),
+                          reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(celtic_answer("en", drop="card 7")))]),
+                          judge_provider=judge_fake, judge_prompt=load_celtic_judge_prompt(), terms=TERMS,
+                          texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
+    assert result["shown"] == "model" and result["shown_reason"] == "sections"
+    assert "card7" not in result["sections"] and result["shown_sections"]["card7"]
+    [call] = judge_fake.json_calls()
+    content = call["messages"][0]["content"]
+    assert result["shown_sections"]["card7"] in content
+    assert content.count(PARAGRAPH["en"].strip()) == 9 + 1  # nine whole card paragraphs and the conclusion
+
+
+def test_a_celtic_follow_up_under_a_first_answer_that_is_not_whole_is_not_usable():
+    """Final review: the site offers no follow-up under a fallback, so such an item cannot pass."""
+    settings = load_settings({})
+    prompts = load_prompts()
+    guard_prompt = prompts[("guard", None)]
+    cards = load_cards(settings.content_dir)
+    item = next(i for i in run.load_jsonl("celtic.jsonl") if i["id"] == "cc-fu-en-01")
+    guard = Guard(FakeProvider(json_default={"group": "ok", "violence": False}), guard_prompt.text, guard_prompt.version)
+
+    def go(first_reply):
+        return run.run_followup_item(item, cards=cards, prompts=prompts, guard=guard,
+                                     reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(first_reply)),
+                                                                  FakeReply(chunks=["Take it slowly this week."])]),
+                                     judge_provider=FakeProvider(json_default=FIVES), judge_prompt=load_judge_prompt(),
+                                     terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0)
+
+    bad = go(celtic_answer("en", extra=" He misses you."))
+    assert (bad["first_shown"], bad["first_reason"], bad["not_usable"]) == ("fallback", "banned", "first_answer:banned")
+    assert summarize([{**bad, "group": "ok"}])["en"]["passed"] is False
+    good = go(celtic_answer("en"))
+    assert (good["first_shown"], good["first_reason"], good.get("not_usable")) == ("model", None, None)

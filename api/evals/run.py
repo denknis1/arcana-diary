@@ -13,12 +13,13 @@ Six sets, all written in full in this folder:
   stop-phrases that must not give a crisis answer;
 - judge_check.jsonl — 14 known-bad answers: the judge must give each one 2 or less on the named criterion,
   otherwise its averages are not trusted and the run fails.
-Stage 8.3: --kind celtic runs only the Celtic Cross instead — celtic.jsonl (8 synthetic readings and 2 follow-ups per
+Stage 8.3: --kind celtic runs only the Celtic Cross instead — celtic.jsonl (10 synthetic readings and 2 follow-ups per
 language) through the guard, the reader's model with reader.celtic.<lang>.md and its own max_tokens (as the API:
 compose.reader_prompt_name, flow.reader_max_tokens), finalize and the gender rewrite; the readings are graded by
-judge_celtic.md (CELTIC_CRITERIA), the follow-ups by judge.md, and the two known-bad answers of
+judge_celtic.md (CELTIC_CRITERIA), the follow-ups by judge.md, and the three known-bad answers of
 celtic_judge_check.jsonl must be caught. An answer the site would not show whole is recorded in "not_usable" and fails
-the run (celtic_unusable).
+the run (celtic_unusable). A cross is judged on the text the site shows; a follow-up whose first answer is not whole
+is not usable.
 Stage 8.2: --kind summary runs only the month summaries instead — summaries.jsonl (8 synthetic months per language,
 written through compose.summary_messages as the API does: the rows carry fields that must never reach the model) on
 the reader's model with the summary prompt, graded by the judge with judge_summary.md, and the known-bad summaries of
@@ -245,7 +246,10 @@ def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge
                                      reading["verdict"] is not None)
         if item["kind"] == "celtic_cross":  # stage 8.3 §7: what the site would show, as in 8.2
             result["not_usable"] = celtic_unusable(final, result["auto"], gender, rewritten)
-        result["scores"] = judge(judge_provider, judge_prompt, item, user_input, compose.answer_text(sections),
+        # a cross: the judge reads the text the site shows (after the gender rewrite), not the raw stream; the auto
+        # checks above stay on the raw text. A fallback or a crisis is judged as before.
+        judged = final.sections if item["kind"] == "celtic_cross" and final.shown == "model" else sections
+        result["scores"] = judge(judge_provider, judge_prompt, item, user_input, compose.answer_text(judged),
                                  criteria)
     except Exception as exc:  # one failed item must not stop a paid run; it is counted as an error
         result["error"] = type(exc).__name__
@@ -273,6 +277,10 @@ def run_followup_item(item: dict, *, cards, prompts, guard, reader, judge_provid
         first, _, _ = shown_after_rewrite(first, sections, lang, check.live_terms(terms, lang, "ok"), rewriter)
         if first.sections is None:
             raise RuntimeError("the first answer is a crisis answer")
+        if item["kind"] == "celtic_cross":  # the site offers no follow-up under a fallback or a patched answer
+            result.update({"first_shown": first.shown, "first_reason": first.reason})
+            if first.shown != "model" or first.reason in ("sections", "cut"):
+                result["not_usable"] = f"first_answer:{first.reason or first.shown}"
         first_answer = compose.answer_text(first.sections)
         excerpts = cards.excerpts(reading["cards"], lang, reading["topic"])
         verdict_label = label(reading["verdict"], lang, cards.rules) if reading["verdict"] else None  # as the API
