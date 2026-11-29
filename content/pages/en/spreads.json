@@ -1,0 +1,174 @@
+{
+  "schema": 1,
+  "page_id": "spreads",
+  "lang": "en",
+  "url": "/spreads",
+  "status": "draft",
+  "title": "Tarot Spreads: Six Layouts From One Card to the Celtic Cross",
+  "description": "Six tarot spreads explained: how many cards each uses, when it fits and how to lay it with your own deck, from one card to the ten-card Celtic Cross.",
+  "h1": "Tarot spreads: which layout fits your question?",
+  "lead": "Six ways to lay out the cards. For each: how many cards, what question it suits, and how to lay it with a deck of your own.",
+  "capsule": "A tarot spread is a fixed pattern of places, each with its own meaning. Arcana Diary offers six: one card; three cards for past, present and where it's heading; yes or no on one or three cards; a three-card love spread; the Card of the Day, one a day; and the Celtic Cross, ten cards.",
+  "blocks": [
+    {
+      "id": "how-to-choose",
+      "heading": "How to choose a spread",
+      "paragraphs": [
+        "Begin with the kind of question, not with a number of cards. A quick look at one thing needs a single card. A situation with a history reads well across three. A choice a yes or a no could settle wants a lean. Love has its own spread, and a day with no question has its own card. One question with many sides, say a move that touches work and home, fits the ten places of the Celtic Cross.",
+        "Then think about the time you have. One card can be read in a minute and three in a few; the Celtic Cross wants an unhurried sitting, because its value lies in reading ten places against one another.",
+        "If tarot is new to you, start with one card, for a question or each morning, and move to three once the pictures feel familiar. Whatever the layout, decide what each place means before you shuffle."
+      ]
+    },
+    {
+      "id": "one-card",
+      "heading": "One card: a quick look",
+      "paragraphs": [
+        "A single card answers one narrow question: what to keep in mind today, how to open a hard talk. With no places to track, the reading rests on one picture, the gentlest way in for a beginner.",
+        "With your own deck, keep the question in mind while you mix. Any shuffle will do: overhand, riffle, or a slow swirl of the cards face down on the table. If you want reversals, flip half the deck end over end before mixing. Stop when it feels right and turn over the top card.",
+        "On screen the site shuffles all 78 cards for you, and the reader ties the card to your question in a few plain sentences."
+      ]
+    },
+    {
+      "id": "three-cards",
+      "heading": "Three cards: a story in time",
+      "paragraphs": [
+        "Three cards in a row turn a question into a short story. Here the places are past, the forces that brought you to this point; present, what is moving now; and where it's heading, the direction things take if you change nothing. That last place is a possibility you can still alter, never a fixed end.",
+        "The row of three comes in many versions. Many readers keep the row of three and rename the places, which is why published lists of three-card spreads run long. Choose one set, write the three names down, and hold to them for that reading.",
+        "With your own deck, shuffle, lay three cards from left to right, and read them first as one sentence, then one by one. Online, this is the main reading of the site: write your question, or skip it and draw."
+      ]
+    },
+    {
+      "id": "yes-or-no",
+      "heading": "Yes or no: a lean, not a forecast",
+      "paragraphs": [
+        "Some questions come down to one choice of your own: apply or wait, go or stay. The yes or no spread uses one card or three and gives a lean, a nudge for your decision rather than a forecast of events.",
+        "The lean comes from a fixed rule, not from the reader. Each upright card in our base has one lean: yes, no or not clear yet; any reversed card counts as not clear yet. With three cards the larger side of yes and no wins, and an even split leaves it not clear yet. The AI only explains the result.",
+        "With your own deck, ask about a choice that is yours, draw one card or three, and look up each card on our list of yes or no cards. To have the count done and explained for you, ask online."
+      ]
+    },
+    {
+      "id": "love",
+      "heading": "Love: three cards about you in a relationship",
+      "paragraphs": [
+        "The love spread lays three cards in the places of the main reading but reads each through its love line, what the card says about closeness and trust. Above the box you can mark your situation as single, after a breakup, in a relationship or it's complicated, or leave it open.",
+        "It works best for questions about you: what you want, what you are ready to say. It does not read another person's mind; ask what someone else feels, and the cards turn back to your side.",
+        "With your own deck, draw three cards and read each one with the love section of its card page. Online, the reader does that work for you and fits the step to the situation you picked."
+      ]
+    },
+    {
+      "id": "card-of-the-day",
+      "heading": "Card of the Day: one card, no question",
+      "paragraphs": [
+        "The Card of the Day needs no question: one card, taken as a theme for the hours ahead. Here you get one per local day, the same each time you look, and a fresh one after midnight. It is free and sits outside your daily readings.",
+        "With your own deck, pick it first thing, hold on to a single word from its meaning, and look back at night for where that word appeared. Online, each card you turn also lands in a calendar in your diary."
+      ]
+    },
+    {
+      "id": "celtic-cross",
+      "heading": "Celtic Cross: ten cards for one question",
+      "paragraphs": [
+        "The Celtic Cross is the classic long spread. A. E. Waite set it out in The Pictorial Key to the Tarot (1911): six cards form a cross, and four more stand in a line beside it, laid from the bottom up (pp. 299–303). Each place looks at the question from its own side, from what crosses it and what lies beneath it to your hopes and fears.",
+        "It suits one question with many sides, when you have time to read slowly. The Outcome is read as where the present line leads if nothing changes: a possibility you can still move, not a verdict. Online, the cross is free, counts as one of your daily readings, and can take an optional topic."
+      ]
+    }
+  ],
+  "faq": [
+    {
+      "q": "What is the best tarot spread for beginners?",
+      "a": "One card. It teaches you to hold a picture against a question without juggling places. Then move on to three, and keep the Celtic Cross for a question with room for ten."
+    },
+    {
+      "q": "How many cards should a spread have?",
+      "a": "As many as the question needs. One card gives a focus, three a short story, ten a full map. Extra cards don't make a reading surer; they add sides to hold together."
+    },
+    {
+      "q": "Can I use these spreads with my own deck?",
+      "a": "Yes. Each section of this page says how to lay the spread with a paper deck. The meanings on this site are written for the 1909 Rider–Waite–Smith deck you see on screen, so they fit best when your deck follows its pictures."
+    },
+    {
+      "q": "Are the spreads free here?",
+      "a": "Yes. One card, three cards, yes or no, love and the Celtic Cross each count as one reading: {guest_limit} a day before you sign in, {user_limit} after. The Card of the Day comes on top of that, free every day."
+    },
+    {
+      "q": "Which spread should I use for a big decision?",
+      "a": "If the choice is yours and a yes or a no would settle it, ask yes or no. If it has many sides, the Celtic Cross gives each a place, and you can mark its topic as A decision."
+    }
+  ],
+  "intents": [
+    {
+      "q": "tarot spreads",
+      "source": "[Ahrefs] 9 400",
+      "answered_in": "capsule"
+    },
+    {
+      "q": "tarot card spreads",
+      "source": "[Ahrefs] 3 200",
+      "answered_in": "capsule"
+    },
+    {
+      "q": "different tarot spreads",
+      "source": "[Ahrefs] 700",
+      "answered_in": "how-to-choose"
+    },
+    {
+      "q": "beginner tarot spreads",
+      "source": "[Ahrefs] 600",
+      "answered_in": "faq:0"
+    },
+    {
+      "q": "tarot spreads for beginners",
+      "source": "[Ahrefs] 500",
+      "answered_in": "faq:0"
+    },
+    {
+      "q": "tarot cards spreads",
+      "source": "[Ahrefs] 400",
+      "answered_in": "capsule"
+    },
+    {
+      "q": "easy tarot spreads",
+      "source": "[Ahrefs] 350",
+      "answered_in": "one-card"
+    },
+    {
+      "q": "tarot reading spreads",
+      "source": "[Ahrefs] 350",
+      "answered_in": "how-to-choose"
+    },
+    {
+      "q": "simple tarot spreads",
+      "source": "[Ahrefs] 300",
+      "answered_in": "three-cards"
+    },
+    {
+      "q": "types of tarot spreads",
+      "source": "[Ahrefs] 300",
+      "answered_in": "capsule"
+    },
+    {
+      "q": "how to choose a tarot spread for my question",
+      "source": "[task map] spreads: У2 как выбрать схему под вопрос",
+      "answered_in": "how-to-choose"
+    },
+    {
+      "q": "how many cards should a tarot spread have",
+      "source": "[page map] EN-100: сколько карт",
+      "answered_in": "faq:1"
+    },
+    {
+      "q": "tarot spreads to use with my own deck",
+      "source": "[task map] spreads: схема для своей колоды",
+      "answered_in": "faq:2"
+    },
+    {
+      "q": "free tarot spread reading online",
+      "source": "[task map] spreads: У1 расклад онлайн вместо схемы",
+      "answered_in": "faq:3"
+    },
+    {
+      "q": "tarot spread for a decision",
+      "source": "[page map] EN-100: под какую тему",
+      "answered_in": "faq:4"
+    }
+  ]
+}

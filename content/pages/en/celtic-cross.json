@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "page_id": "celtic-cross",
+  "lang": "en",
+  "url": "/spreads/celtic-cross",
+  "status": "draft",
+  "title": "Celtic Cross Tarot Spread: 10 Positions and a Free Reading",
+  "description": "The Celtic Cross in Waite's order: what each of the ten positions means, how to lay it with your own deck, a worked example, and a free ten-card reading online.",
+  "h1": "Celtic Cross tarot spread: ten cards, one question",
+  "lead": "Ten cards, each in its own place, for one question with many sides. Ask above, or read on: the ten positions, how to lay the cross with your own deck, and a full example.",
+  "capsule": null,
+  "blocks": [
+    {
+      "id": "positions",
+      "heading": "The ten positions of the Celtic Cross",
+      "paragraphs": [
+        "The places follow A. E. Waite's order in The Pictorial Key to the Tarot (1911), with his words and their page.",
+        "Card 1, Present, lies at the centre and sets the mood of the whole question. Waite places it with the words “This covers him.” and calls it “the atmosphere of it in which the other currents work” (p. 301).",
+        "Card 2, Challenge, lies across the first, with “This crosses him.” Waite adds: “It shews the nature of the obstacles in the matter” (p. 301). A gentle card here can mean the resistance is mild.",
+        "Card 3, Crown, sits above: what you are aiming for, “the best that can be achieved under the circumstances, but that which has not yet been made actual” (p. 301). A reach, not a result.",
+        "Card 4, Foundation, lies below: the ground the question stands on, “that which has already passed into actuality” (p. 302), something you already carry into this.",
+        "Card 5, Recent past, lies to the left here. Waite says “This is behind him.” and gives it “the influence that is just passed, or is now passing away” (p. 302).",
+        "Card 6, Near future, lies to the right: “This is before him.” (p. 302), an influence starting to come into play. Read it as what begins to move if things go on as they are, never as an event with a date.",
+        "Card 7, You, is the foot of the staff, the column of four beside the cross: your own “position or attitude in the circumstances” (p. 303), the part most in your hands.",
+        "Card 8, Environment: “his environment and the tendencies at work therein which have an effect on the matter” (p. 303). Your circumstances and surroundings as an influence, not a reading of anyone else's mind.",
+        "Card 9, Hopes and fears: “The Ninth Card gives his hopes or fears in the matter.” (p. 303). One card can hold both: the thing you want and the worry that comes with it.",
+        "Card 10, Outcome, tops the staff. Waite calls it “what will come, the final result” (p. 303). Here it reads as where the present line leads if nothing changes: a possibility built from the other nine, which shifts when you do."
+      ]
+    },
+    {
+      "id": "how-to-lay-it-out",
+      "heading": "How to lay out the Celtic Cross with your own deck",
+      "paragraphs": [
+        "Waite begins with one card picked to stand for the person asking: “This card is called the Significator.” (p. 299). He also lets it stand for “the matter about which inquiry is to be made” (p. 300). Here the question itself plays that part: you hold it in mind or write it down first, every place is read against it, and the whole deck stays in play.",
+        "Then “shuffle and cut the rest of the pack three times, keeping the faces of the cards downwards” (p. 301). Card 1 goes in the centre and card 2 across it; card 3 above, card 4 below, card 5 to the left, card 6 to the right. In Waite's words, “The cards are now disposed in the form of a cross” (p. 302).",
+        "The last four go “one above the other in a line, on the right hand side of the cross” (p. 302): card 7 at the bottom, card 10 at the top. Turn each card face up as you lay it and keep its direction, since one that lands upside down is read reversed.",
+        "Books differ here. Some swap the Crown and the Foundation, others the two sides. In Waite's diagram “The Significator is here facing to the left.” (p. 305), so his “before him” lies on the left. This site puts the recent past on the left and the near future on the right, as most modern readers do. Whichever you choose, settle it before you begin (p. 302)."
+      ]
+    },
+    {
+      "id": "reading-it-together",
+      "heading": "How to read the ten cards together",
+      "paragraphs": [
+        "Read every card in its own place first, then in pairs. Present and Challenge show the core tension: what the question is about and what pushes against it. Foundation and Crown set what is already real beside what you are reaching for; the gap between them is often the work. You and Outcome belong together too: if the line ahead looks hard, the card in You shows what you can change.",
+        "Give Hopes and fears a second look: a hope and a fear are often one wish seen from two sides. Then count. Several cards of one suit set the ground: Cups for feelings, Pentacles for work and practical life, Swords for thoughts and conflict, Wands for drive. Several Major Arcana give the question extra weight. A reversed card shows its theme held back or turned inward, not its opposite.",
+        "If the tenth card is hard to read, Waite says “it may be well to repeat the operation, taking in this case the Tenth Card as the Significator” (p. 304). Treat that as a reason to look again at the same question, not as a second verdict. The Outcome moves when you do."
+      ]
+    },
+    {
+      "id": "example",
+      "heading": "A worked example",
+      "paragraphs": [
+        "Question: “What do I need to understand about going back to study while I keep my job?” Topic: Work. Ten cards of the Rider–Waite–Smith deck, two of them reversed.",
+        "1 Present, Two of Pentacles: you are already juggling, so the question is what comes first.",
+        "2 Challenge, Eight of Swords: the obstacle is a belief, perhaps that it is too late, more than any wall outside you.",
+        "3 Crown, Eight of Pentacles: the aim is the craft itself, steady practice and the pride of improving.",
+        "4 Foundation, Page of Pentacles: the wish to learn is already real, not a passing whim.",
+        "5 Recent past, Four of Cups reversed: a flat stretch is lifting and curiosity returns.",
+        "6 Near future, Ace of Wands: a spark starting to stir, an idea ready for a first small form if you make room for it.",
+        "7 You, Strength: patience and a steady nerve, courage in small doses.",
+        "8 Environment, Three of Pentacles: a setting where skills are shared; asking for feedback fits here.",
+        "9 Hopes and fears, Six of Wands reversed: the hope of being seen for good work and the fear of trying where nobody notices are the same wish.",
+        "10 Outcome, Seven of Pentacles: if nothing changes, the line leads to slow growth and an honest look at what is working. A possibility, not a promise.",
+        "Together: four Pentacles keep the reading practical, and the hardest card, the Eight of Swords, is a thought rather than a fact. Step: this week, take one short lesson in the subject and write down the thought that tried to talk you out of it."
+      ]
+    },
+    {
+      "id": "when-to-use",
+      "heading": "When to use the Celtic Cross, and when three cards are enough",
+      "paragraphs": [
+        "Ten cards help when one question has many sides: a move, a change of work, a relationship at a turning point. They also need time, since the cross is read place against place. Here it counts as one of your daily readings and comes with {followups} free follow-up questions.",
+        "If your question has a topic, pick it above the box: Love, Work, Yourself or A decision. Signed in, the reader then takes your earlier readings on that topic into account, and a few of them appear under the cross as “Earlier on this topic”.",
+        "When the question is narrow, ten cards can blur it. A choice that a yes or a no could settle is better served by the yes or no tool, and a question you want to see in time reads clearly in three cards. If you are not sure your question needs ten places, start with three."
+      ]
+    }
+  ],
+  "faq": [
+    {
+      "q": "How do you read a Celtic Cross?",
+      "a": "Lay the ten cards in Waite's order and read each in its own place. Then read them in pairs: Present with Challenge, Foundation with Crown, You with Outcome. End with what the ten say together and one step you can take this week."
+    },
+    {
+      "q": "What does the Outcome card mean?",
+      "a": "It shows where the present line leads if nothing changes. Waite named it the final result; this site reads it as a possibility drawn from the other nine cards, so it changes when what you do changes."
+    },
+    {
+      "q": "What if the Outcome is the Tower or Death?",
+      "a": "Then the present line points to an upheaval or an ending. Read it calmly: the Tower names a structure under strain, Death a chapter closing, and neither is a sentence on you. Look at You and Challenge for what you can shift."
+    },
+    {
+      "q": "Is the Celtic Cross reading free?",
+      "a": "Yes, for everyone. It counts as one of your daily readings, {guest_limit} before you sign in and {user_limit} after, with no separate limit for the cross."
+    },
+    {
+      "q": "Why does the Celtic Cross look different in other books?",
+      "a": "The spread has been retold many times. Authors swap the Crown and the Foundation, put the recent past on the right, or rename the places. This page keeps Waite's order and lays the recent past on the left."
+    },
+    {
+      "q": "Do I need a Significator card?",
+      "a": "No. Waite placed one card face up to stand for the person and laid the ten around it. Here your question does that job, so the whole deck stays in play for the reading."
+    }
+  ],
+  "intents": [
+    {
+      "q": "celtic cross tarot",
+      "source": "[Ahrefs] 5 700",
+      "answered_in": "positions"
+    },
+    {
+      "q": "celtic cross tarot spread",
+      "source": "[Ahrefs] 1 800",
+      "answered_in": "how-to-lay-it-out"
+    },
+    {
+      "q": "celtic cross spread tarot",
+      "source": "[Ahrefs] 400",
+      "answered_in": "how-to-lay-it-out"
+    },
+    {
+      "q": "celtic cross tarot spread positions meaning",
+      "source": "[Ahrefs] 300",
+      "answered_in": "positions"
+    },
+    {
+      "q": "tarot celtic cross",
+      "source": "[Ahrefs] 250",
+      "answered_in": "positions"
+    },
+    {
+      "q": "celtic cross tarot spread positions meanings",
+      "source": "[Ahrefs] 200",
+      "answered_in": "positions"
+    },
+    {
+      "q": "how to read the celtic cross tarot spread",
+      "source": "[title biddytarot, поз.3]",
+      "answered_in": "faq:0"
+    },
+    {
+      "q": "laying out the celtic cross",
+      "source": "[title thetarotlady, AI Overview]",
+      "answered_in": "how-to-lay-it-out"
+    },
+    {
+      "q": "the original celtic cross spread, and when not to use it",
+      "source": "[title reddit r/tarot, поз.4]",
+      "answered_in": "when-to-use"
+    },
+    {
+      "q": "what does the outcome position mean",
+      "source": "[task map] spreads: У1 смысл позиций",
+      "answered_in": "faq:1"
+    },
+    {
+      "q": "celtic cross example reading",
+      "source": "[TGA-EN-spreads-celtic-cross, тест 2: пример]",
+      "answered_in": "example"
+    },
+    {
+      "q": "free celtic cross reading online",
+      "source": "[task map] spreads: У1 расклад онлайн вместо схемы",
+      "answered_in": "faq:3"
+    },
+    {
+      "q": "how the ten celtic cross cards connect",
+      "source": "[task map] spreads: У1 смысл позиций",
+      "answered_in": "reading-it-together"
+    },
+    {
+      "q": "why celtic cross positions differ between books",
+      "source": "[spec 8.3, решение 68]",
+      "answered_in": "faq:4"
+    }
+  ]
+}
