@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n';
-import { buildCreateBody, QUESTION_MAX, cleanQuestion, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor } from './panel';
+import {
+  buildCreateBody, QUESTION_MAX, TOPIC_CHOICES, cleanQuestion, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor,
+  topicKey,
+} from './panel';
 import { SITUATIONS } from './types';
 
 describe('panelConfig', () => {
@@ -117,5 +120,27 @@ describe('the Celtic Cross panel (stage 8.3 §2)', () => {
     }
     expect(cardsFor('celtic_cross')).toBe(10);
     expect(toolFor(panelConfig('celtic_cross', 'en'), 'celtic_cross')).toBe('celtic_cross');
+  });
+});
+
+
+describe('the Celtic Cross topic buttons (stage 8.3, owner decision 71)', () => {
+  it('offers love, work, yourself and a decision with the site\'s topic names; only the cross has them', () => {
+    expect(panelConfig('celtic_cross', 'en').topicChoice).toBe(true);
+    for (const page of ['home', 'one_card', 'yes_no', 'love', 'three_cards'] as const) {
+      expect(panelConfig(page, 'es').topicChoice).toBe(false);
+    }
+    expect(TOPIC_CHOICES.map((k) => t('en')[topicKey(k)])).toEqual(['Love', 'Work', 'Yourself', 'A decision']);
+    expect(TOPIC_CHOICES.map((k) => t('es')[topicKey(k)])).toEqual(['Amor', 'Trabajo', 'Sobre ti', 'Una decisión']);
+  });
+
+  it('sends the picked topic, and none when nothing is picked; the love tool keeps its own', () => {
+    const cross = panelConfig('celtic_cross', 'en');
+    const input = { kind: 'celtic_cross' as const, question: '', situation: null, tz: undefined };
+    expect(buildCreateBody(cross, { ...input, topic: 'work' })).toEqual({ lang: 'en', kind: 'celtic_cross', topic: 'work' });
+    expect(buildCreateBody(cross, { ...input, topic: null })).toEqual({ lang: 'en', kind: 'celtic_cross' });
+    expect(buildCreateBody(cross, input)).toEqual({ lang: 'en', kind: 'celtic_cross' });
+    expect(buildCreateBody(panelConfig('love', 'en'), { ...input, kind: 'three', topic: 'work' }).topic).toBe('love');
+    expect(buildCreateBody(panelConfig('home', 'en'), { ...input, kind: 'three', topic: 'work' }).topic).toBeUndefined();
   });
 });

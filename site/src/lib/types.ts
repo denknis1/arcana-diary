@@ -7,6 +7,10 @@ export const LANGS: readonly Lang[] = ['en', 'es'];
  * celtic_cross: /spreads/celtic-cross and /es/tiradas/cruz-celta, stage 8.3). */
 export type Tool = 'home' | 'one_card' | 'yes_no' | 'love' | 'daily' | 'three_cards' | 'celtic_cross';
 
+/** A topic a person may pick (stage 8.3, owner decision 71: the Celtic Cross; the love tool sends love). The API also
+ * knows `general`, which no page sends. */
+export type Topic = 'love' | 'work' | 'self' | 'decision';
+
 /** `kind` of POST /api/readings. */
 export type Kind = 'one' | 'three' | 'yes_no' | 'card_page' | 'celtic_cross';
 
@@ -57,6 +61,8 @@ export interface ReadingCreated {
   remaining: number;
   /** Stage 8.2 §2: up to 3, newest first; [] for a guest or a reading without a topic (absent from an older API). */
   earlier?: EarlierReading[];
+  /** The topic the reading was made with (the owner's view of POST /api/readings). */
+  topic?: Topic | null;
 }
 
 export interface HelpLine {
@@ -138,7 +144,7 @@ export interface CreateBody {
   lang: Lang;
   kind: Kind;
   question?: string;
-  topic?: 'love';
+  topic?: Topic;
   situation?: Situation;
   card_id?: string;
   tz?: string;

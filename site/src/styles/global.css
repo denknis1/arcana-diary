@@ -298,6 +298,35 @@ main:focus { outline: none; } /* <main tabindex="-1"> takes focus from the skip 
 .more-cards ul { list-style: none; margin: 0; padding: 0; }
 .more-cards li { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); }
 .more-cards a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-night-accent); font-weight: 600; }
+/* The Celtic Cross (stage 8.3 §2, owner decision 66): the cross — 1 in the centre with 2 across it, 3 above, 4 below,
+   5 left, 6 right — and the staff to its right, 7 at the bottom; numbered; on a 380 px phone the table is 280 px wide
+   (3 × 52 + 2 × 24 cross, 24 gap, 52 staff) and card 2, turned, reaches 18 px into each 24 px gap */
+.celtic { --celtic-card: 52px; display: flex; flex-direction: column; align-items: center; gap: var(--space-4); margin-top: var(--space-5); }
+.celtic__table { display: flex; align-items: center; justify-content: center; gap: var(--space-5); }
+.celtic__cross { display: grid; grid-template-columns: repeat(3, var(--celtic-card)); gap: var(--space-2) var(--space-5); align-items: center; justify-items: center; }
+.celtic__staff { display: flex; flex-direction: column-reverse; gap: var(--space-2); }
+.celtic__card { position: relative; z-index: 0; width: var(--celtic-card); }
+.celtic__card .card-frame__art { padding: 2px; }
+.celtic__card--center { grid-area: 2 / 2; }
+.celtic__card--across { grid-area: 2 / 2; z-index: 1; transform: rotate(90deg); }
+.celtic__card--top { grid-area: 1 / 2; }
+.celtic__card--bottom { grid-area: 3 / 2; }
+.celtic__card--left { grid-area: 2 / 1; }
+.celtic__card--right { grid-area: 2 / 3; }
+.celtic__num {
+  position: absolute; top: calc(-1 * var(--space-2)); left: calc(-1 * var(--space-2)); z-index: 2; min-width: 20px; height: 20px;
+  padding: 0 var(--space-1); border-radius: var(--radius-pill); border: 1px solid var(--color-night-accent);
+  background: var(--color-night-bg); color: var(--color-night-accent); font-size: var(--font-size-caption); font-weight: 700;
+  line-height: 18px; text-align: center;
+}
+.celtic__card--across .celtic__num { transform: rotate(-90deg); }
+.celtic__hit { position: absolute; inset: 0; z-index: 3; width: 100%; padding: 0; border: 0; border-radius: var(--radius-card); background: transparent; cursor: pointer; }
+.celtic__legend {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-4); width: 100%; margin: 0; padding: 0;
+  list-style: none; font-size: var(--font-size-small); color: var(--color-night-text-muted);
+}
+.celtic__legend b { margin-right: var(--space-1); color: var(--color-night-accent); }
+@media (min-width: 900px) { .celtic { --celtic-card: 72px; } }
 .more-cards span[aria-hidden] { color: var(--color-night-text-muted); }
 .night__foot { margin: var(--space-6) 0 0; text-align: center; font-size: var(--font-size-small); color: var(--color-night-text-muted); }
 .followups { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--color-night-line); }

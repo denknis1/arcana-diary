@@ -2,7 +2,7 @@
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendEvent } from '../../lib/analytics';
-import type { NightState } from '../../lib/nightRoom';
+import { CLOSED, nightReducer, type NightAction, type NightState } from '../../lib/nightRoom';
 import { panelConfig, type PanelPage } from '../../lib/panel';
 import { byText, cleanup, click, mount, queryText } from '../../lib/testing/dom';
 import { ONE, shown } from '../../lib/testing/night';
@@ -281,5 +281,126 @@ describe('an earlier Celtic Cross (stage 8.3 §2)', () => {
     const { root } = await mount(room(shown(reading, { headline: 'Open up.' }), { config: panelConfig('love', 'en'), threeCards: true,
       save: { saved: true, href: '/diary?r=r9', onSave: vi.fn() } }));
     expect(root.querySelector('.earlier li > span')!.textContent).toBe('20 November 2026 · Celtic Cross · 10 cards');
+  });
+});
+
+
+// Stage 8.3 §2 (owner decision 66): the Celtic Cross lies as a cross and a staff, numbered; each paragraph is under its
+// number and place; a card on the table scrolls to its paragraph and leaves the focus where it is
+describe('the Celtic Cross (stage 8.3 §2)', () => {
+  const PLACES = ['present', 'challenge', 'crown', 'foundation', 'recent_past', 'near_future', 'self', 'environment',
+    'hopes_fears', 'outcome'] as const;
+  const IDS = ['major-18-moon', 'major-16-tower', 'major-19-sun', 'pentacles-04-four', 'cups-05-five', 'wands-03-three',
+    'major-08-strength', 'swords-04-four', 'major-17-star', 'major-21-world'];
+  const EN = ['The Moon', 'The Tower', 'The Sun', 'Four of Pentacles', 'Five of Cups', 'Three of Wands', 'Strength',
+    'Four of Swords', 'The Star', 'The World'];
+  const ES = ['La Luna', 'La Torre', 'El Sol', 'Cuatro de Oros', 'Cinco de Copas', 'Tres de Bastos', 'La Fuerza',
+    'Cuatro de Espadas', 'La Estrella', 'El Mundo'];
+  const cross = (lang: Lang): ReadingCreated => ({
+    id: 'rc', lang, kind: 'celtic_cross', verdict: null, soft_line: null, remaining: 1,
+    cards: PLACES.map((position, i) => ({ card_id: IDS[i], position, reversed: i === 1, name: (lang === 'en' ? EN : ES)[i] })),
+  });
+  const sections = Object.fromEntries([['headline', 'Ten cards, one story.'],
+    ...PLACES.map((_, i) => [`card${i + 1}`, `Paragraph ${i + 1}.`]), ['synthesis', 'Together.'], ['step', 'Write it down.']]);
+  const mountCross = (lang: Lang, question = 'What do I need to see?') => mount(room(shown(cross(lang), sections), {
+    lang, config: panelConfig('celtic_cross', lang), question }));
+
+  it('lays the cross 1–6 and the staff 7–10, numbered, with the places named under the table', async () => {
+    const { root } = await mountCross('en');
+    const cross1 = Array.from(root.querySelectorAll('.celtic__cross .celtic__card')).map((el) => el.className);
+    expect(cross1).toEqual(['celtic__card celtic__card--center', 'celtic__card celtic__card--across',
+      'celtic__card celtic__card--top', 'celtic__card celtic__card--bottom', 'celtic__card celtic__card--left',
+      'celtic__card celtic__card--right']);
+    expect(root.querySelectorAll('.celtic__staff .celtic__card')).toHaveLength(4);
+    expect(Array.from(root.querySelectorAll('.celtic__num')).map((n) => n.textContent)).toEqual(
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    const legend = Array.from(root.querySelectorAll('.celtic__legend li')).map((li) => li.textContent);
+    expect(legend[0]).toBe('1 Present · The Moon');
+    expect(legend[1]).toBe('2 Challenge · The Tower, reversed');
+    expect(legend[9]).toBe('10 Outcome · The World');
+    expect(root.querySelector('.spread')).toBeNull(); // not the row of the other spreads
+  });
+
+  it('puts each paragraph under its number and place, and the soft line under the headline', async () => {
+    const { root } = await mountCross('en');
+    const labels = Array.from(root.querySelectorAll('.night__text .answer__label')).map((l) => l.textContent);
+    expect(labels.slice(0, 10)).toEqual(['1. Present · The Moon', '2. Challenge · The Tower, reversed', '3. Crown · The Sun',
+      '4. Foundation · Four of Pentacles', '5. Recent past · Five of Cups', '6. Near future · Three of Wands',
+      '7. You · Strength', '8. Environment · Four of Swords', '9. Hopes and fears · The Star', '10. Outcome · The World']);
+    expect(root.querySelector('#celtic-card-10 .answer__text')!.textContent).toBe('Paragraph 10.');
+    expect(byText(root, 'This reads your cards, not your future.').className).toBe('answer__soft');
+    expect(root.querySelector('.answer__synthesis')!.textContent).toBe('Together.');
+  });
+
+  it('a card on the table scrolls to its paragraph and leaves the focus where it is', async () => {
+    const { root } = await mountCross('en');
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this.id); };
+    const tower = root.querySelector<HTMLButtonElement>('.celtic__card--across .celtic__hit')!;
+    expect(tower.getAttribute('aria-label')).toBe('Go to card 2: Challenge, The Tower, reversed');
+    const before = document.activeElement;
+    await click(tower);
+    expect(scrolled).toEqual(['celtic-card-2']);
+    expect(document.activeElement).toBe(before);
+    expect(root.querySelectorAll('.celtic__hit')).toHaveLength(10);
+  });
+
+  it('while the cards are dealt the table has no buttons and the title is the question', async () => {
+    const dealing = [{ type: 'open' }, { type: 'created', reading: cross('en'), reducedMotion: false }] as NightAction[];
+    const state = dealing.reduce(nightReducer, CLOSED);
+    const { root } = await mount(room(state, { config: panelConfig('celtic_cross', 'en'), question: '' }));
+    expect(root.querySelectorAll('.celtic__card')).toHaveLength(10);
+    expect(root.querySelectorAll('.celtic__hit')).toHaveLength(0);
+    expect(root.querySelector('#night-title')!.textContent).toBe('Your Celtic Cross for right now');
+    expect(root.querySelector('.night__status')!.textContent).toBe('Your ten cards are on the table. They turn over one by one.');
+  });
+
+  it('L-EN-41: under the English Celtic Cross — "{card_name} — full meaning" for each of the ten cards', async () => {
+    const { root } = await mountCross('en');
+    const rows = Array.from(root.querySelectorAll<HTMLAnchorElement>('.more-cards a')).map((a) => [a.getAttribute('href'), a.textContent]);
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toEqual(['/cards/the-moon', 'The Moon — full meaning']);
+    expect(rows[9]).toEqual(['/cards/the-world', 'The World — full meaning']);
+    expect(root.querySelector('#more-cards-label')!.textContent).toBe('More about these cards');
+  });
+
+  it('L-ES-35: bajo la cruz celta — "{card_name} — significado completo", in Spanish places', async () => {
+    const { root } = await mountCross('es', '¿Qué necesito ver?');
+    const rows = Array.from(root.querySelectorAll<HTMLAnchorElement>('.more-cards a')).map((a) => [a.getAttribute('href'), a.textContent]);
+    expect(rows[0]).toEqual(['/es/cartas/la-luna', 'La Luna — significado completo']);
+    expect(rows).toHaveLength(10);
+    const labels = Array.from(root.querySelectorAll('.night__text .answer__label')).map((l) => l.textContent);
+    expect(labels[1]).toBe('2. Desafío · La Torre, al revés');
+    expect(labels[6]).toBe('7. Tú · La Fuerza');
+    expect(byText(root, 'Esto lee tus cartas, no tu futuro.').className).toBe('answer__soft');
+  });
+
+});
+
+
+// Owner decision 71: a Celtic Cross with a picked topic has «Earlier on this topic», or the guest's sign-in line
+describe('a Celtic Cross with a topic (stage 8.3, decision 71)', () => {
+  const tenCards = (name: string): DrawnCard[] => ['present', 'challenge', 'crown', 'foundation', 'recent_past', 'near_future',
+    'self', 'environment', 'hopes_fears', 'outcome'].map((position) => ({ card_id: 'major-18-moon', name, reversed: false,
+    position: position as DrawnCard['position'] }));
+  const withTopic = (earlier: ReadingCreated['earlier'], topic: ReadingCreated['topic']): ReadingCreated => ({
+    id: 'rt', lang: 'en', kind: 'celtic_cross', verdict: null, soft_line: null, remaining: 1, earlier, topic,
+    cards: tenCards('The Moon') });
+
+  it('shows the earlier readings on its topic, a cross as «Celtic Cross · 10 cards»', async () => {
+    const earlier = [{ id: 'e9', created_at: '2026-11-21T18:00:00Z', kind: 'celtic_cross' as const, cards: tenCards('The Moon'),
+      outcome: 'partly' as const }];
+    const { root } = await mount(room(shown(withTopic(earlier, 'work'), { headline: 'Ten.' }), {
+      config: panelConfig('celtic_cross', 'en'), save: { saved: true, href: '/diary?r=rt', onSave: vi.fn() } }));
+    expect(root.querySelector('.earlier li > span')!.textContent).toBe('21 November 2026 · Celtic Cross · 10 cards · Partly');
+  });
+
+  it('gives a guest the sign-in line only when a topic was picked', async () => {
+    const save = { saved: false, href: '/diary?r=rt', onSave: vi.fn() };
+    const picked = await mount(room(shown(withTopic(undefined, 'love'), { headline: 'Ten.' }), { config: panelConfig('celtic_cross', 'en'), save }));
+    expect(picked.root.querySelector('.earlier--guest a')!.textContent).toBe('Sign in and the reader will remember your readings on this topic');
+    picked.unmount();
+    const none = await mount(room(shown(withTopic(undefined, null), { headline: 'Ten.' }), { config: panelConfig('celtic_cross', 'en'), save }));
+    expect(none.root.querySelector('.earlier')).toBeNull();
   });
 });
