@@ -1,7 +1,8 @@
 // Breadcrumbs (spec stage 6 §3; stage 2 `breadcrumb` columns): first Home / Inicio; a major card — Home › Cards ›
 // Major Arcana › card; a minor card — Home › Cards › card; the hub — Home › Cards; Major Arcana — Home › Cards › Major
-// Arcana; the yes/no card list — Home › Yes or No › Card list; "3 cartas" — Inicio › 3 cartas; a service page — Home ›
-// page; the tools on the home level have none.
+// Arcana; the yes/no card list — Home › Yes or No › Card list; stage 8.3: the spreads overview — Home › Spreads, the
+// Celtic Cross — Home › Spreads › Celtic Cross, "3 cartas" — Inicio › Tiradas › 3 cartas (its home is /es/tiradas);
+// a service page — Home › page; the tools on the home level have none.
 import { t, type DictKey } from '../i18n';
 import { cardName, type DeckCard } from './deck';
 import { SERVICE_KEYS, cardPath, pagePath, type PageKey, type ServiceKey } from './routes';
@@ -19,6 +20,8 @@ export const SERVICE_LABELS: Readonly<Record<ServiceKey, DictKey>> = {
 };
 
 const isService = (key: PageKey): key is ServiceKey => (SERVICE_KEYS as readonly PageKey[]).includes(key);
+
+const spreads = (lang: Lang): Crumb => ({ name: t(lang).crumbSpreads, path: pagePath('spreads', lang) });
 
 function base(lang: Lang): { home: Crumb; cards: Crumb; major: Crumb } {
   const d = t(lang);
@@ -43,7 +46,11 @@ export function crumbsFor(key: PageKey, lang: Lang): Crumb[] {
         { name: d.crumbYesNoCards, path: pagePath('yes_no_cards', lang) }];
     case 'three_cards':
       if (lang !== 'es') return []; // no English three-card page: the key is an alias of the home page
-      return [home, { name: d.threeCardsChip, path: pagePath('three_cards', lang) }];
+      return [home, spreads(lang), { name: d.threeCardsChip, path: pagePath('three_cards', lang) }];
+    case 'spreads':
+      return [home, spreads(lang)];
+    case 'celtic_cross':
+      return [home, spreads(lang), { name: d.kindCeltic, path: pagePath('celtic_cross', lang) }];
     default:
       return isService(key) ? [home, { name: d[SERVICE_LABELS[key]], path: pagePath(key, lang) }] : [];
   }

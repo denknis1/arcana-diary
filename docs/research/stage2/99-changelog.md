@@ -92,3 +92,11 @@
   а разделы ES-093 и ES-094 — с запуска (спецификация, раздел 1). Передаётся воротам перед этапом 4.
 - Трейлеры коммитов ff464f3 (Haiku 5.5) и b63e3c6 (Sonnet 5.5) расходятся с ограничением плана (Opus 5.5);
   историю не переписываем.
+
+## 28.11.2026 — этап 8.3
+
+- `page-map-en.csv`, `page-map-es.csv`, `hreflang.csv`: EN-100 `/spreads`, EN-101 `/spreads/celtic-cross`, ES-097
+  `/es/tiradas`, ES-098 `/es/tiradas/cruz-celta` — волна `V1.1` → `запуск`, крошки заданы; ES-099 — родитель ES-097,
+  крошки `ES-097>ES-099`.
+- `links-en.csv`, `links-es.csv`: L-EN-27, L-ES-22 → `запуск`; новые L-EN-33…41, L-ES-27…35.
+- `tools/research/structure_hreflang.py`: `LAUNCH_CLUSTERS` 89 → 91. `validate_structure.py` — OK.

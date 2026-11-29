@@ -18,9 +18,11 @@ interface Props {
   pageKey: PageKey;
   current?: PageKey;
   items?: readonly LdItem[];
+  /** A link of the stage 2 matrix at the end of a block (stage 8.3: the spreads overview), by block id. */
+  links?: Readonly<Record<string, { href: string; text: string }>>;
 }
 
-const { lang, pageKey, current, items } = Astro.props;
+const { lang, pageKey, current, items, links } = Astro.props;
 const d = t(lang);
 const path = pagePath(pageKey, lang);
 const source = textPage(path);
@@ -39,6 +41,6 @@ const main = items ? collectionLd({ ...info, items }) : webPageLd(info);
     {page.capsule ? <p class="capsule">{page.capsule}</p> : null}
   </section>
   <slot />
-  <TextBlocks blocks={page.blocks} />
+  <TextBlocks blocks={page.blocks} links={links} />
   <Faq heading={d.faqTitle} items={page.faq} id="faq" />
 </Base>

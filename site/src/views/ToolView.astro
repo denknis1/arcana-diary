@@ -1,7 +1,9 @@
 ---
 // A tool page (screens 5a, 6, 12d, one card; spec stage 6 §5): the eyebrow from the dictionary, H1 and lead from the
 // stage 5 text, the night panel (love adds a note under it); under the tool the text blocks and the FAQ of
-// content/pages. "3 cartas" (Spanish only) has breadcrumbs Inicio › 3 cartas (prototype TresCartas).
+// content/pages. "3 cartas" (Spanish only) has breadcrumbs Inicio › Tiradas › 3 cartas (prototype TresCartas; its home is
+// the spreads overview since stage 8.3). Stage 8.3: the Celtic Cross (Home › Spreads › Celtic Cross) draws ten cards,
+// and its block on when to use it links the three-card reading of the home page (L-EN-40, L-ES-34).
 import Base from '../layouts/Base.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Faq from '../components/Faq.astro';
@@ -14,7 +16,7 @@ import { pagePath, type PageKey } from '../lib/routes';
 import { filledPage, openPagePath, textPage } from '../lib/textPages';
 import type { Lang } from '../lib/types';
 
-type ToolPage = 'one_card' | 'yes_no' | 'love' | 'three_cards';
+type ToolPage = 'one_card' | 'yes_no' | 'love' | 'three_cards' | 'celtic_cross';
 
 interface Props {
   lang: Lang;
@@ -25,10 +27,13 @@ const { lang, page } = Astro.props;
 const d = t(lang);
 const EYEBROW: Record<ToolPage, DictKey> = {
   one_card: 'oneCardEyebrow', yes_no: 'yesNoEyebrow', love: 'loveEyebrow', three_cards: 'threeCardsEyebrow',
+  celtic_cross: 'celticEyebrow',
 };
 const CURRENT: Record<ToolPage, PageKey | undefined> = {
-  one_card: undefined, yes_no: 'yes_no', love: 'love', three_cards: 'home',
+  one_card: undefined, yes_no: 'yes_no', love: 'love', three_cards: 'home', celtic_cross: undefined, // the menu is unchanged
 };
+// the block of the Celtic Cross text where its link to the three-card reading sits (content/pages, stage 8.3 §4)
+const CELTIC_LINK_BLOCK: Record<Lang, string> = { en: 'when-to-use', es: 'cuando-usarla' };
 const path = pagePath(page, lang);
 const text = filledPage(textPage(path));
 const privacyHref = openPagePath('privacy', lang) ?? undefined;
@@ -36,7 +41,8 @@ const termsHref = openPagePath('terms', lang) ?? undefined;
 const crumbs = crumbsFor(page, lang);
 // L-EN-04: the yes/no tool links the card list that explains its rule (Spanish has no such list)
 const links: Record<string, { href: string; text: string }> = page === 'yes_no' && lang === 'en'
-  ? { rule: { href: pagePath('yes_no_cards', lang), text: d.yesNoMethodLink } } : {};
+  ? { rule: { href: pagePath('yes_no_cards', lang), text: d.yesNoMethodLink } }
+  : page === 'celtic_cross' ? { [CELTIC_LINK_BLOCK[lang]]: { href: pagePath('home', lang), text: d.celticThreeLink } } : {};
 ---
 <Base lang={lang} title={text.title} description={text.description} path={path} current={CURRENT[page]}
   jsonLd={[...(crumbs.length ? [breadcrumbLd(crumbs)] : []), webPageLd({ name: text.h1, description: text.description, path, lang }), faqLd(text.faq)]}>

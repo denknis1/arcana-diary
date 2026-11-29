@@ -25,9 +25,18 @@ L-EN-23,EN-007,EN-097,подробность,Почему эта карта — 
 L-EN-24,@cards,EN-097,подробность,А в вопросе да/нет?,{card_name} yes or no,{card_name}|yes or no,V1.1,на странице той же карты
 L-EN-25,@cards,EN-098,подробность,Что карта говорит о чувствах?,{card_name} as feelings,{card_name}|feelings,V1.1,только если EN-098 прошла проверку подачи OPP-18
 L-EN-26,EN-096,EN-011,действие,Хочу любовный расклад,Do a love reading,love|reading|{card_name},V1.1,
-L-EN-27,EN-001,EN-100,навигация,Какие бывают расклады?,Tarot spreads,tarot spreads|layout,V1.1,
+L-EN-27,EN-001,EN-100,навигация,Какие бывают расклады?,Tarot spreads,tarot spreads|layout,запуск,переключатель формата; этап 8.3
 L-EN-28,EN-099,EN-001,действие,Хочу совет на свою ситуацию,Ask for advice on your question,advice|{card_name}|reading,V1.1,раздел «As advice» на странице карты
 L-EN-29,EN-014,EN-001,действие,Хочу вытянуть сам,Draw a card for your question,tarot cards|reading|question,запуск,кнопка под списком карт
 L-EN-30,EN-093,EN-001,действие,Хочу вытянуть сам,Draw a card for your question,major arcana|reading|question,запуск,кнопка под списком старших арканов
 L-EN-31,EN-007,@drawn,подробность,Что эта карта значит вообще?,{card_name} — full meaning,{card_name}|yes or no|meaning,запуск,под картой в ответе да/нет; с V1.1 рядом — L-EN-23 на страницу yes-or-no
 L-EN-32,EN-001,@diary,сохранение,Сохранить это чтение,Save to diary,diary|reading,запуск,"решение 42 (24.11.2026): сохранение на запуске — у чтения, не у карты дня; кнопка «Save to diary» под ответом каждого инструмента чтения (гость — окно входа), после сохранения — ссылка «Saved to your diary ✓» на запись дневника"
+L-EN-33,EN-001,EN-101,навигация,Хочу глубокий расклад,Celtic Cross,celtic cross|ten cards,запуск,переключатель формата; этап 8.3
+L-EN-34,EN-100,EN-005,действие,Хочу одну карту,Draw one card,one card|reading,запуск,блок схемы в обзоре; этап 8.3
+L-EN-35,EN-100,EN-001,действие,Хочу расклад на три карты,Draw three cards,three cards|reading,запуск,блок схемы в обзоре; этап 8.3
+L-EN-36,EN-100,EN-007,действие,Хочу ответ да или нет,Ask yes or no,yes or no|reading,запуск,блок схемы в обзоре; этап 8.3
+L-EN-37,EN-100,EN-011,действие,Вопрос о любви,Do a love reading,love|reading,запуск,блок схемы в обзоре; этап 8.3
+L-EN-38,EN-100,EN-006,действие,Что на сегодня?,Get your Card of the Day,card of the day|daily,запуск,блок схемы в обзоре; этап 8.3
+L-EN-39,EN-100,EN-101,действие,Хочу глубокий расклад,Lay out the Celtic Cross,celtic cross|ten cards,запуск,блок схемы в обзоре; этап 8.3
+L-EN-40,EN-101,EN-001,действие,Хочу расклад попроще,Try a three-card reading,three cards|quick question,запуск,блок «когда подходит крест»; этап 8.3
+L-EN-41,EN-101,@drawn,подробность,Что эта карта значит вообще?,{card_name} — full meaning,{card_name}|meaning|position,запуск,после ответа креста под каждой из 10 карт; этап 8.3

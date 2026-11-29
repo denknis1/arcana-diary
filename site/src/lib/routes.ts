@@ -10,7 +10,7 @@ import type { DrawnCard, Lang, Tool, Vote } from './types';
 export type ServiceKey = 'about' | 'how_readings_work' | 'contact' | 'privacy' | 'terms';
 
 export type PageKey = 'home' | 'one_card' | 'yes_no' | 'love' | 'daily' | 'diary' | 'account' | 'not_found'
-  | 'cards' | 'major_arcana' | 'yes_no_cards' | 'three_cards' | ServiceKey;
+  | 'cards' | 'major_arcana' | 'yes_no_cards' | 'three_cards' | 'spreads' | 'celtic_cross' | ServiceKey;
 
 export const SERVICE_KEYS: readonly ServiceKey[] = ['about', 'how_readings_work', 'contact', 'privacy', 'terms'];
 
@@ -31,6 +31,7 @@ const PAGE_PATHS: Record<Lang, Record<PageKey, string>> = {
     yes_no_cards: '/yes-no/cards',
     about: '/about', how_readings_work: '/how-readings-work', contact: '/contact', privacy: '/privacy', terms: '/terms',
     three_cards: '/', // English has no three-card page: the home page is the three-card reading
+    spreads: '/spreads', celtic_cross: '/spreads/celtic-cross', // stage 8.3: EN-100, EN-101
   },
   // Spanish has no one-card page: the one-card mode is the #una-carta section of the home page (stage 2 map)
   es: {
@@ -39,6 +40,7 @@ const PAGE_PATHS: Record<Lang, Record<PageKey, string>> = {
     major_arcana: '/es/cartas/arcanos-mayores',
     yes_no_cards: '/es/si-o-no', // no Spanish card list: the yes/no tool
     three_cards: '/es/tiradas/3-cartas',
+    spreads: '/es/tiradas', celtic_cross: '/es/tiradas/cruz-celta', // stage 8.3: ES-097, ES-098
     about: '/es/sobre-nosotros', how_readings_work: '/es/como-funcionan-las-lecturas', contact: '/es/contacto',
     privacy: '/es/privacidad', terms: '/es/terminos',
   },

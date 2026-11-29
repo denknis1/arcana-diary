@@ -9,8 +9,14 @@ describe('breadcrumbs (spec stage 6 §3)', () => {
       { name: 'Arcanos mayores', path: '/es/cartas/arcanos-mayores' }]);
     expect(crumbsFor('yes_no_cards', 'en')).toEqual([{ name: 'Home', path: '/' }, { name: 'Yes or No', path: '/yes-no' },
       { name: 'Card list', path: '/yes-no/cards' }]);
-    expect(crumbsFor('three_cards', 'es')).toEqual([{ name: 'Inicio', path: '/es' },
+    // stage 8.3: the home of 3 cartas is now the spreads overview (stage 2 structure, V1.1)
+    expect(crumbsFor('three_cards', 'es')).toEqual([{ name: 'Inicio', path: '/es' }, { name: 'Tiradas', path: '/es/tiradas' },
       { name: '3 cartas', path: '/es/tiradas/3-cartas' }]);
+    expect(crumbsFor('spreads', 'en')).toEqual([{ name: 'Home', path: '/' }, { name: 'Spreads', path: '/spreads' }]);
+    expect(crumbsFor('celtic_cross', 'en')).toEqual([{ name: 'Home', path: '/' }, { name: 'Spreads', path: '/spreads' },
+      { name: 'Celtic Cross', path: '/spreads/celtic-cross' }]);
+    expect(crumbsFor('celtic_cross', 'es')).toEqual([{ name: 'Inicio', path: '/es' }, { name: 'Tiradas', path: '/es/tiradas' },
+      { name: 'Cruz celta', path: '/es/tiradas/cruz-celta' }]);
   });
 
   it('put a service page right under Home / Inicio', () => {

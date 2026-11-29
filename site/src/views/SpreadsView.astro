@@ -1,0 +1,32 @@
+---
+// The spreads overview (stage 8.3 §2, §4; EN-100 /spreads, ES-097 /es/tiradas): a text hub without a reading panel —
+// each spread's block (how many cards, when it fits, how to lay it out with your own deck) ends with one link to our
+// own reading of it (links L-EN-34…39, L-ES-28…33 of the stage 2 matrix). Home › Spreads.
+import TextPageView from './TextPageView.astro';
+import { t, type DictKey } from '../i18n';
+import { pagePath, type PageKey } from '../lib/routes';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const d = t(lang);
+// block id of content/pages → [the page it leads to, the anchor of its matrix row]
+const BLOCKS: Record<Lang, Record<string, [PageKey, DictKey]>> = {
+  en: {
+    'one-card': ['one_card', 'spreadLinkOne'], 'three-cards': ['home', 'spreadLinkThree'],
+    'yes-or-no': ['yes_no', 'spreadLinkYesNo'], love: ['love', 'spreadLinkLove'],
+    'card-of-the-day': ['daily', 'spreadLinkDaily'], 'celtic-cross': ['celtic_cross', 'spreadLinkCeltic'],
+  },
+  es: {
+    'una-carta': ['one_card', 'spreadLinkOne'], 'tres-cartas': ['three_cards', 'spreadLinkThree'],
+    'si-o-no': ['yes_no', 'spreadLinkYesNo'], amor: ['love', 'spreadLinkLove'],
+    'carta-del-dia': ['daily', 'spreadLinkDaily'], 'cruz-celta': ['celtic_cross', 'spreadLinkCeltic'],
+  },
+};
+const links = Object.fromEntries(Object.entries(BLOCKS[lang]).map(([block, [key, text]]) => [
+  block, { href: pagePath(key, lang), text: d[text] }]));
+---
+<TextPageView lang={lang} pageKey="spreads" links={links} />

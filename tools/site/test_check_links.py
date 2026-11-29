@@ -193,10 +193,10 @@ def test_the_card_page_draw_button_counts_for_its_own_row_only(tmp_path):
 def test_links_drawn_by_islands_are_listed_not_checked(tmp_path, capsys):
     site = Site(tmp_path)
     rows = launch_rows()
-    assert len(rows) == 48
+    assert len(rows) == 68  # stage 8.3: + L-EN-27, L-EN-33…41, L-ES-22, L-ES-27…35
     assert [r["link_id"] for lang, r in rows if is_runtime(site, r, lang)] == [
-        "L-EN-01", "L-EN-02", "L-EN-03", "L-EN-15", "L-EN-31", "L-EN-32",
-        "L-ES-01", "L-ES-02", "L-ES-03", "L-ES-04", "L-ES-15", "L-ES-23", "L-ES-26"]
+        "L-EN-01", "L-EN-02", "L-EN-03", "L-EN-15", "L-EN-31", "L-EN-32", "L-EN-41",
+        "L-ES-01", "L-ES-02", "L-ES-03", "L-ES-04", "L-ES-15", "L-ES-23", "L-ES-26", "L-ES-35"]
     assert main(tmp_path) == 1
     assert "L-EN-04: no page /yes-no in site/dist" in capsys.readouterr().out
 
