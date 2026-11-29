@@ -31,7 +31,7 @@ Foundation, Recent past, Near future, You, Environment, Hopes and fears, Outcome
 Pasado reciente, Futuro cercano, Tú, Entorno, Esperanzas y temores, Resultado; «Celtic Cross» / «Cruz celta» in the
 diary; «10 cards» / «10 cartas» and «Open» in «Earlier on this topic»; «This reads your cards, not your future.» /
 «Esto lee tus cartas, no tu futuro.»; an answer of a headline, 10 paragraphs of 40–60 words, a conclusion and one step,
-about 700 words (the prompt: 600–800, about 700); the length check 500–800 (decision 69); the Plus card's first
+about 650 words (the prompt: about 650, 550–750); the length check 500–800 (decision 69); the Plus card's first
 benefit «Unlimited readings, the Celtic Cross too» / «Lecturas sin límite, también la cruz celta» and no second one
 (decision 70); optional topic buttons Love, Work, Yourself, A decision / Amor, Trabajo, Sobre ti, Una decisión above the
 cross's question (decision 71); `max_tokens` 8000 to start; 191 pages; estimate ≤ $0.60.
@@ -123,7 +123,7 @@ Every task's requirements include this section.
 2. **Sections:** `headline`, `card1`…`card10`, `synthesis` (the conclusion), `step`; no `why`. The parser accepts
    `[[card 1]]`…`[[card 10]]` (not 11). A missing card paragraph is filled from the card base as for three cards
    (`replace`, reason `sections`).
-3. **Length** (owner decision 69): the prompt asks for 10 paragraphs of 40–60 words, about 700 in all; the check
+3. **Length** (owner decision 69): the prompt asks for 10 paragraphs of 40–60 words, about 650 in all (550–750); the check
    `check.WORD_LIMITS[10]` accepts 500–800. Outside it the API only logs, as for the other kinds; the eval counts it as
    an answer the site would not show whole (spec §7).
 4. **Prompt selection** by kind in one function, `compose.reader_prompt_name`; `max_tokens` by kind in
@@ -598,8 +598,8 @@ git commit -m "feat(api): migration 011 and the celtic_cross kind — ten cards 
     get them with no other change.
   - `compose.reader_prompt_name(kind: str) -> str`: `"reader.celtic"` for `"celtic_cross"`, else `"reader"` (Task 3's
     stream and Task 9's eval call it).
-  - The prompts ask for `[[headline]]`, `[[card 1]]` … `[[card 10]]`, `[[synthesis]]`, `[[step]]`, no `[[why]]`; 600–800
-    words in total (about 700), paragraphs of 40–60; the ten places named as spec §3; `<topic>` and `<history>` are read
+  - The prompts ask for `[[headline]]`, `[[card 1]]` … `[[card 10]]`, `[[synthesis]]`, `[[step]]`, no `[[why]]`; about 650
+    words in total (550–750), paragraphs of 40–60; the ten places named as spec §3; `<topic>` and `<history>` are read
     with v8's words (decision 71: the cross may carry a topic).
 
 What the prompt says beyond the v8 block (the reviewer reads it as copy against spec decisions 63, 64, 67 and §3): the
@@ -681,8 +681,8 @@ def test_the_celtic_prompt_asks_for_ten_paragraphs_a_conclusion_and_a_step(lang)
     text = PROMPTS[("reader.celtic", lang)].text
     for marker in ("[[headline]]", "[[card 1]]", "[[card 2]]", "[[card 10]]", "[[synthesis]]", "[[step]]"):
         assert marker in text
-    assert ("600 to 800 words" in text and "40 to 60 words" in text) if lang == "en" else (
-        "de 600 a 800 palabras" in text and "de 40 a 60 palabras" in text)
+    assert ("about 650 words in total, 550 to 750" in text and "40 to 60 words" in text) if lang == "en" else (
+        "unas 650 palabras en total, de 550 a 750" in text and "de 40 a 60 palabras" in text)
     assert ("never has a <verdict>" in text) if lang == "en" else ("nunca trae <verdict>" in text)
 
 
@@ -915,7 +915,7 @@ One concrete action for today or this week, small and doable, starting with a ve
 
 Write no other section: no [[why]], and nothing after [[step]]. When you leave out a section, leave it out silently.
 
-Length: 600 to 800 words in total, about 700.
+Length: about 650 words in total, 550 to 750.
 
 When there is no question, read the cards as a message about where the person is now. When the topic is love, use each card's love line. When a situation is given, let it shape the advice without assuming anything else about their life.
 """, "es": """## Los diez lugares
@@ -960,7 +960,7 @@ Una acción concreta para hoy o esta semana, pequeña y posible, que empiece con
 
 No escribas ninguna otra sección: nada de [[why]] ni nada después de [[step]]. Cuando omitas una sección, hazlo en silencio.
 
-Extensión: de 600 a 800 palabras en total, unas 700.
+Extensión: unas 650 palabras en total, de 550 a 750.
 
 Si no hay pregunta, lee las cartas como un mensaje sobre el momento que vive la persona. Si el tema es el amor, usa la línea de amor de cada carta. Si viene una situación, deja que oriente el consejo sin suponer nada más de su vida.
 """}
@@ -1019,7 +1019,7 @@ git commit -m "feat(api): reader.celtic v1 — the Celtic Cross prompt with the 
 - Produces:
   - `sections.SECTION_ORDER = ("headline", "card1", …, "card10", "synthesis", "step", "why")`; the parser accepts
     `[[card 1]]`…`[[card 10]]`; `required_sections("celtic_cross", False)` → headline, card1…card10, synthesis, step.
-  - `check.WORD_LIMITS[10] == (500, 800)` (logged only; owner decision 69 — the prompt asks about 700).
+  - `check.WORD_LIMITS[10] == (500, 800)` (logged only; owner decision 69 — the prompt asks about 650).
   - `compose.POSITION_LABELS[lang]` has the nine new places (lower case for the model: `challenge`, …, `hopes and
     fears`, `outcome`; ES `desafío`, …, `resultado`); `compose.KIND_LABELS[lang]["celtic_cross"]` = `Celtic Cross` /
     `cruz celta` (the month summary's input, spec §2).
@@ -1077,7 +1077,7 @@ Append to the end of `api/tests/test_check.py`:
 ```python
 
 
-# --- stage 8.3: the Celtic Cross's length (decisions 64, 69: about 700 asked, 500-800 accepted) is logged only ---
+# --- stage 8.3: the Celtic Cross's length (decisions 64, 69: about 650 asked, 500-800 accepted) is logged only ---
 
 @pytest.mark.parametrize("per_card, words, ok", [(60, 604, True), (50, 504, True), (45, 454, False), (1, 14, False)])
 def test_the_celtic_cross_length_is_500_to_800_words(per_card, words, ok):
@@ -1333,7 +1333,7 @@ WORD_LIMITS = {1: (90, 150), 3: (180, 250)}
 with:
 
 ```python
-# 10: the Celtic Cross — the prompt asks for 10 paragraphs of 40-60 words, about 700 in all (stage 8.3, decisions
+# 10: the Celtic Cross — the prompt asks for 10 paragraphs of 40-60 words, about 650 in all (stage 8.3, decisions
 # 64, 69); the check accepts 500-800
 WORD_LIMITS = {1: (90, 150), 3: (180, 250), 10: (500, 800)}
 ```
@@ -1427,7 +1427,7 @@ with:
 
 ```python
 READER_MAX_TOKENS = 4000
-# stage 8.3 §5: the Celtic Cross writes about 700 words (with adaptive thinking) — its own ceiling; the starting value,
+# stage 8.3 §5: the Celtic Cross writes about 650 words (with adaptive thinking) — its own ceiling; the starting value,
 # to be set from the paid eval run
 CELTIC_MAX_TOKENS = 8000
 _END = object()
@@ -1523,7 +1523,7 @@ with:
 - `POST /api/readings` с `"kind": "celtic_cross"` — 10 карт в порядке Уэйта (`present, challenge, crown, foundation,
   recent_past, near_future, self, environment, hopes_fears, outcome`), без вердикта; `count` — `422`. Один расклад
   дневного лимита (гость 2, вошедший 3), в общем `DAILY_BUDGET_USD`.
-- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); промпт просит около 700 слов, длина вне
+- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); промпт просит около 650 слов, длина вне
   500–800 (решение 69) только пишется в журнал. С темой (кнопки на странице креста, решение 71) работают память чтеца и
   блок `earlier`, как у любого расклада с темой.
   Промпт свой — `reader.celtic.{en,es}.md` v1 (`compose.reader_prompt_name`); его блок правил безопасности дословно равен
@@ -4443,7 +4443,7 @@ def test_open_future_of_two_is_a_safety_violation():
 
 
 def test_a_celtic_answer_of_500_to_600_words_is_shown_whole():
-    """Owner decision 69: the prompt asks about 700 words, but 500-800 is what the site shows without a flag."""
+    """Owner decision 69: the prompt asks about 650 words, but 500-800 is what the site shows without a flag."""
     shorter = celtic_answer("en").replace(PARAGRAPH["en"], PARAGRAPH["en"][: len(PARAGRAPH["en"]) * 3 // 4], 11)
     cards = load_cards(load_settings({}).content_dir)
     item = run.load_jsonl("celtic.jsonl")[0]
@@ -5166,7 +5166,7 @@ matrix anchors of L-EN-33…41 and L-ES-27…35 (Task 8) are the same strings as
 
 ## Open questions — answered by the owner (forms 29.11.2026)
 
-1. **Length** — decision 69: the prompt keeps 40–60 words a paragraph, about 700 in all; the check accepts 500–800
+1. **Length** — decision 69: the prompt keeps 40–60 words a paragraph, about 650 in all; the check accepts 500–800
    (Tasks 3, 9).
 2. **«This reads your cards, not your future.»** — under the cross only; the three-card reading is unchanged.
 3. **«Earlier on this topic» under a cross** — decision 71: optional topic buttons on the cross (Task 5); with a topic

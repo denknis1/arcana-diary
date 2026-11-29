@@ -31,7 +31,7 @@ from app.safety import content
 log = logging.getLogger("arcana.reader")
 
 READER_MAX_TOKENS = 4000
-# stage 8.3 §5: the Celtic Cross writes about 700 words (with adaptive thinking) — its own ceiling; the starting value,
+# stage 8.3 §5: the Celtic Cross writes about 650 words (with adaptive thinking) — its own ceiling; the starting value,
 # to be set from the paid eval run
 CELTIC_MAX_TOKENS = 8000
 _END = object()

@@ -752,7 +752,7 @@ def test_011_runs_again_without_harm(fresh_db):
 
 def test_011_a_celtic_cross_never_has_a_verdict(db):
     """readings_verdict_allowed (008) is unchanged: a verdict belongs to yes_no only."""
-    with pytest.raises(psycopg.errors.CheckViolation):
-        with db.connect() as conn:
-            insert_001_reading(conn, make_reading(kind="celtic_cross", cards=CROSS))
+    with db.connect() as conn:
+        insert_001_reading(conn, make_reading(kind="celtic_cross", cards=CROSS))
+        with pytest.raises(psycopg.errors.CheckViolation):
             conn.execute("UPDATE readings SET verdict = 'yes'")

@@ -87,6 +87,6 @@ One concrete action for today or this week, small and doable, starting with a ve
 
 Write no other section: no [[why]], and nothing after [[step]]. When you leave out a section, leave it out silently.
 
-Length: 600 to 800 words in total, about 700.
+Length: about 650 words in total, 550 to 750.
 
 When there is no question, read the cards as a message about where the person is now. When the topic is love, use each card's love line. When a situation is given, let it shape the advice without assuming anything else about their life.

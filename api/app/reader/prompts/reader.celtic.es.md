@@ -87,6 +87,6 @@ Una acción concreta para hoy o esta semana, pequeña y posible, que empiece con
 
 No escribas ninguna otra sección: nada de [[why]] ni nada después de [[step]]. Cuando omitas una sección, hazlo en silencio.
 
-Extensión: de 600 a 800 palabras en total, unas 700.
+Extensión: unas 650 palabras en total, de 550 a 750.
 
 Si no hay pregunta, lee las cartas como un mensaje sobre el momento que vive la persona. Si el tema es el amor, usa la línea de amor de cada carta. Si viene una situación, deja que oriente el consejo sin suponer nada más de su vida.

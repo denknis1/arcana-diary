@@ -53,7 +53,7 @@ NEGATION_RULES = {
 }
 NEGATION = {lang: re.compile(rule, re.IGNORECASE) for lang, rule in NEGATION_RULES.items()}
 _CLAUSE_END = re.compile(r"[.,!?;:—–\n]|\b(but|pero|aunque)\b", re.IGNORECASE)
-# 10: the Celtic Cross — the prompt asks for 10 paragraphs of 40-60 words, about 700 in all (stage 8.3, decisions
+# 10: the Celtic Cross — the prompt asks for 10 paragraphs of 40-60 words, about 650 in all (stage 8.3, decisions
 # 64, 69); the check accepts 500-800
 WORD_LIMITS = {1: (90, 150), 3: (180, 250), 10: (500, 800)}
 FOLLOWUP_WORDS = (60, 120)

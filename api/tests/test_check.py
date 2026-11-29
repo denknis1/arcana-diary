@@ -365,7 +365,7 @@ def test_they_feel_about_things_is_not_a_claim(text):
     assert result.body_ok and result.banned == ()
 
 
-# --- stage 8.3: the Celtic Cross's length (decisions 64, 69: about 700 asked, 500-800 accepted) is logged only ---
+# --- stage 8.3: the Celtic Cross's length (decisions 64, 69: about 650 asked, 500-800 accepted) is logged only ---
 
 @pytest.mark.parametrize("per_card, words, ok", [(60, 604, True), (50, 504, True), (45, 454, False), (1, 14, False)])
 def test_the_celtic_cross_length_is_500_to_800_words(per_card, words, ok):

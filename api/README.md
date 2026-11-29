@@ -284,7 +284,7 @@ legal o de seguridad.». Промпты `reader.*.v8`, `followup.*.v8`: в perso
 - `POST /api/readings` с `"kind": "celtic_cross"` — 10 карт в порядке Уэйта (`present, challenge, crown, foundation,
   recent_past, near_future, self, environment, hopes_fears, outcome`), без вердикта; `count` — `422`. Один расклад
   дневного лимита (гость 2, вошедший 3), в общем `DAILY_BUDGET_USD`.
-- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); промпт просит около 700 слов, длина вне
+- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); промпт просит около 650 слов, длина вне
   500–800 (решение 69) только пишется в журнал. С темой (кнопки на странице креста, решение 71) работают память чтеца и
   блок `earlier`, как у любого расклада с темой.
   Промпт свой — `reader.celtic.{en,es}.md` v1 (`compose.reader_prompt_name`); его блок правил безопасности дословно равен

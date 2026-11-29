@@ -643,8 +643,8 @@ def test_the_celtic_prompt_asks_for_ten_paragraphs_a_conclusion_and_a_step(lang)
     text = PROMPTS[("reader.celtic", lang)].text
     for marker in ("[[headline]]", "[[card 1]]", "[[card 2]]", "[[card 10]]", "[[synthesis]]", "[[step]]"):
         assert marker in text
-    assert ("600 to 800 words" in text and "40 to 60 words" in text) if lang == "en" else (
-        "de 600 a 800 palabras" in text and "de 40 a 60 palabras" in text)
+    assert ("about 650 words in total, 550 to 750" in text and "40 to 60 words" in text) if lang == "en" else (
+        "unas 650 palabras en total, de 550 a 750" in text and "de 40 a 60 palabras" in text)
     assert ("never has a <verdict>" in text) if lang == "en" else ("nunca trae <verdict>" in text)
 
 
