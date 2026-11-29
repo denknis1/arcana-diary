@@ -319,7 +319,8 @@ describe('the Celtic Cross (stage 8.3 §2)', () => {
     expect(root.querySelectorAll('.celtic__staff .celtic__card')).toHaveLength(4);
     expect(Array.from(root.querySelectorAll('.celtic__num')).map((n) => n.textContent)).toEqual(
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
-    const legend = Array.from(root.querySelectorAll('.celtic__legend li')).map((li) => li.textContent);
+    // the visible row, without the hidden «Go to card» before it
+    const legend = Array.from(root.querySelectorAll('.celtic__legend li')).map((li) => li.textContent!.replace('Go to card ', ''));
     expect(legend[0]).toBe('1 Present · The Moon');
     expect(legend[1]).toBe('2 Challenge · The Tower, reversed');
     expect(legend[9]).toBe('10 Outcome · The World');
@@ -375,11 +376,22 @@ describe('the Celtic Cross (stage 8.3 §2)', () => {
     expect(rows).toHaveLength(10);
     for (const row of rows) expect(row.firstElementChild?.tagName).toBe('BUTTON');
     expect(root.querySelectorAll('.celtic__legend button[type="button"]')).toHaveLength(10);
-    expect(root.querySelector('.celtic__legend li button')!.getAttribute('aria-label')).toBe('Go to card 1: Present, The Moon');
+    const first = root.querySelector('.celtic__legend li button')!;
+    expect(first.hasAttribute('aria-label')).toBe(false); // label in name: the visible row is the name
+    expect(first.querySelector('.visually-hidden')!.textContent).toBe('Go to card ');
+    expect(first.textContent).toBe('Go to card 1 Present · The Moon');
+
     const dealing = [{ type: 'open' }, { type: 'created', reading: cross('en'), reducedMotion: false }] as NightAction[];
     const { root: early } = await mount(room(dealing.reduce(nightReducer, CLOSED), { config: panelConfig('celtic_cross', 'en'), question: '' }));
     expect(early.querySelectorAll('.celtic__legend li')).toHaveLength(10);
     expect(early.querySelectorAll('.celtic__legend button')).toHaveLength(0);
+  });
+
+  it('the Spanish legend button carries the hidden «Ir a la carta» before its visible row', async () => {
+    const { root } = await mountCross('es');
+    const first = root.querySelector('.celtic__legend li button')!;
+    expect(first.hasAttribute('aria-label')).toBe(false);
+    expect(first.textContent).toMatch(/^Ir a la carta 1 Presente · La Luna/);
   });
 
   it('a legend row scrolls to its paragraph, without moving the focus: card 1 and card 2', async () => {
@@ -393,7 +405,8 @@ describe('the Celtic Cross (stage 8.3 §2)', () => {
     await click(buttons[0]);
     await click(buttons[1]);
     expect(scrolled).toEqual(['celtic-card-1', 'celtic-card-2']);
-    expect(buttons[1].getAttribute('aria-label')).toBe(root.querySelector('.celtic__card--across .celtic__hit')!.getAttribute('aria-label'));
+    expect(buttons[1].textContent).toBe('Go to card 2 Challenge · The Tower, reversed');
+    expect(root.querySelector('.celtic__card--across .celtic__hit')!.getAttribute('aria-label')).toBe('Go to card 2: Challenge, The Tower, reversed');
     expect(document.activeElement).toBe(field);
     expect(focused).not.toHaveBeenCalled();
     focused.mockRestore();

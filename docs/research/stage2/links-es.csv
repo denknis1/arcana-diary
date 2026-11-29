@@ -32,5 +32,5 @@ L-ES-30,ES-097,ES-005,действие,Хочу ответ да или нет,Pr
 L-ES-31,ES-097,ES-009,действие,Вопрос о любви,Haz una tirada de amor,amor|tirada,запуск,блок схемы в обзоре; этап 8.3
 L-ES-32,ES-097,ES-004,действие,Что на сегодня?,Ve tu carta del día,carta del día|hoy,запуск,блок схемы в обзоре; этап 8.3
 L-ES-33,ES-097,ES-098,действие,Хочу глубокий расклад,Echar la cruz celta,cruz celta|diez cartas,запуск,блок схемы в обзоре; этап 8.3
-L-ES-34,ES-098,ES-001,действие,Хочу расклад попроще,Prueba una tirada de 3 cartas,3 cartas|pregunta rápida,запуск,блок «cuándo usarla»; этап 8.3
+L-ES-34,ES-098,ES-099,действие,Хочу расклад попроще,Prueba una tirada de 3 cartas,3 cartas|pregunta rápida,запуск,блок «cuándo usarla»; этап 8.3
 L-ES-35,ES-098,@drawn,подробность,Что эта карта значит вообще?,{card_name} — significado completo,{card_name}|significado|posición,запуск,после ответа креста под каждой из 10 карт; этап 8.3

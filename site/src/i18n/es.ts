@@ -389,6 +389,7 @@ export const es: Dict = {
   noQuestionCeltic: 'Tu cruz celta para este momento',
   celticTableLabel: 'La cruz y el báculo',
   celticGoTo: 'Ir a la carta {n}: {position}, {name}',
+  celticGoPrefix: 'Ir a la carta',
   posChallenge: 'Desafío',
   posCrown: 'Corona',
   posFoundation: 'Base',

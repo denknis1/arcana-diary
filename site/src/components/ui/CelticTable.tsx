@@ -3,7 +3,7 @@
 // at the top, each card with its number; under the table the numbers with the names of the places (and of the cards,
 // once turned). The cards turn one by one as in the other spreads (NightState.revealed). With the answer
 // (`answer`), each legend row is a button that scrolls to its paragraph and leaves the focus where it is, so a screen
-// reader is not moved; the transparent buttons over the cards do the same for a finger but are out of the tab order
+// reader is not moved (its name is the visible row with a hidden «Go to card» before it: label in name); the transparent buttons over the cards do the same for a finger but are out of the tab order
 // and the accessibility tree (tabIndex -1, aria-hidden), so the legend is the one ordered list. It fits 380 px without scrolling sideways (global.css .celtic).
 import { fill, t } from '../../i18n';
 import { CARD_BACK } from '../../lib/deck';
@@ -61,7 +61,7 @@ export function CelticTable({ cards, revealed, lang, answer }: Props) {
           return (
             <li key={i + 1}>
               {answer
-                ? <button type="button" class="celtic__go" aria-label={goLabel(card, i + 1)} onClick={() => scrollToParagraph(i + 1)}>{row}</button>
+                ? <button type="button" class="celtic__go" onClick={() => scrollToParagraph(i + 1)}><span class="visually-hidden">{d.celticGoPrefix} </span>{row}</button>
                 : row}
             </li>
           );

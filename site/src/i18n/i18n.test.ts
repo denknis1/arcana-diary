@@ -47,7 +47,7 @@ describe('dictionaries', () => {
 
   it('have the same keys in English and Spanish', () => {
     expect(keys('es')).toEqual(keys('en'));
-    expect(keys('en').length).toBe(371); // stage 8.3: + 32, − plusBenefit2
+    expect(keys('en').length).toBe(372); // stage 8.3: + 33 (32 + celticGoPrefix, the legend's hidden label), − plusBenefit2
   });
 
   it('have no empty strings', () => {

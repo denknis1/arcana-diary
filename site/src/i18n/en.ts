@@ -389,6 +389,7 @@ export const en = {
   noQuestionCeltic: 'Your Celtic Cross for right now',
   celticTableLabel: 'The cross and the staff',
   celticGoTo: 'Go to card {n}: {position}, {name}',
+  celticGoPrefix: 'Go to card',
   posChallenge: 'Challenge',
   posCrown: 'Crown',
   posFoundation: 'Foundation',

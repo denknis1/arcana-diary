@@ -3,7 +3,7 @@
 // stage 5 text, the night panel (love adds a note under it); under the tool the text blocks and the FAQ of
 // content/pages. "3 cartas" (Spanish only) has breadcrumbs Inicio › Tiradas › 3 cartas (prototype TresCartas; its home is
 // the spreads overview since stage 8.3). Stage 8.3: the Celtic Cross (Home › Spreads › Celtic Cross) draws ten cards,
-// and its block on when to use it links the three-card reading of the home page (L-EN-40, L-ES-34).
+// and its block on when to use it links the three-card reading (L-EN-40: the home page; L-ES-34: /es/tiradas/3-cartas).
 import Base from '../layouts/Base.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import Faq from '../components/Faq.astro';
@@ -42,7 +42,7 @@ const crumbs = crumbsFor(page, lang);
 // L-EN-04: the yes/no tool links the card list that explains its rule (Spanish has no such list)
 const links: Record<string, { href: string; text: string }> = page === 'yes_no' && lang === 'en'
   ? { rule: { href: pagePath('yes_no_cards', lang), text: d.yesNoMethodLink } }
-  : page === 'celtic_cross' ? { [CELTIC_LINK_BLOCK[lang]]: { href: pagePath('home', lang), text: d.celticThreeLink } } : {};
+  : page === 'celtic_cross' ? { [CELTIC_LINK_BLOCK[lang]]: { href: pagePath('three_cards', lang), text: d.celticThreeLink } } : {};
 ---
 <Base lang={lang} title={text.title} description={text.description} path={path} current={CURRENT[page]}
   jsonLd={[...(crumbs.length ? [breadcrumbLd(crumbs)] : []), webPageLd({ name: text.h1, description: text.description, path, lang }), faqLd(text.faq)]}>
