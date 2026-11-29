@@ -97,6 +97,7 @@ const DRAWN_RULES: Readonly<Record<Lang, Readonly<Record<Tool, readonly DrawnRul
     // because every tool has rules in both languages
     home: [full('L-EN-01')], three_cards: [full('L-EN-01')], one_card: [full('L-EN-02')],
     love: [full('L-EN-03')], yes_no: [full('L-EN-31')], daily: [{ row: 'L-EN-15', text: 'dailyCardLink' }],
+    celtic_cross: [full('L-EN-41')], // stage 8.3: under each of the ten cards
   },
   es: {
     home: [full('L-ES-01')], one_card: [full('L-ES-01')], three_cards: [full('L-ES-02')],
@@ -104,6 +105,7 @@ const DRAWN_RULES: Readonly<Record<Lang, Readonly<Record<Tool, readonly DrawnRul
     love: [{ row: 'L-ES-03', text: 'drawnLoveLink', section: 'love' }, { row: 'L-ES-23', text: 'drawnFullShort' }],
     yes_no: [{ row: 'L-ES-04', text: 'drawnWhyLink', section: 'yes_no' }],
     daily: [{ row: 'L-ES-15', text: 'dailyCardLink' }],
+    celtic_cross: [full('L-ES-35')], // stage 8.3: under each of the ten cards
   },
 };
 

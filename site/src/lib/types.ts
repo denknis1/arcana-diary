@@ -3,13 +3,17 @@
 export type Lang = 'en' | 'es';
 export const LANGS: readonly Lang[] = ['en', 'es'];
 
-/** The `tool` of docs/design/analytics-events.md that the pages use (three_cards: /es/tiradas/3-cartas, stage 6). */
-export type Tool = 'home' | 'one_card' | 'yes_no' | 'love' | 'daily' | 'three_cards';
+/** The `tool` of docs/design/analytics-events.md that the pages use (three_cards: /es/tiradas/3-cartas, stage 6;
+ * celtic_cross: /spreads/celtic-cross and /es/tiradas/cruz-celta, stage 8.3). */
+export type Tool = 'home' | 'one_card' | 'yes_no' | 'love' | 'daily' | 'three_cards' | 'celtic_cross';
 
 /** `kind` of POST /api/readings. */
-export type Kind = 'one' | 'three' | 'yes_no' | 'card_page';
+export type Kind = 'one' | 'three' | 'yes_no' | 'card_page' | 'celtic_cross';
 
-export type Position = 'past' | 'present' | 'path' | 'card';
+/** Past, present, path (three cards); card (one card, yes/no); the Celtic Cross's ten places (stage 8.3 §3), its first
+ * being "present". */
+export type Position = 'past' | 'present' | 'path' | 'card' | 'challenge' | 'crown' | 'foundation' | 'recent_past'
+  | 'near_future' | 'self' | 'environment' | 'hopes_fears' | 'outcome';
 
 /** A yes/no answer: the reading's verdict, or one card's own vote (spec 4.5 §4). */
 export type Vote = 'yes' | 'no' | 'unclear';

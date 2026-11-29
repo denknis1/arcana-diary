@@ -84,6 +84,7 @@ export function shares<K extends string>(counts: Record<K, number>, order: reado
 
 /** How an earlier reading is named (spec §2: «One card», «Three cards», «Yes or no»). */
 export function earlierKindKey(kind: Kind): DictKey {
+  if (kind === 'celtic_cross') return 'kindCeltic'; // stage 8.3
   if (kind === 'three') return 'diaryKindThree';
   if (kind === 'yes_no') return 'kindYesNo';
   return 'fmtOneCard';

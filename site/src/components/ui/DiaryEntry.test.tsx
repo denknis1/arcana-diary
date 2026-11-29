@@ -267,3 +267,20 @@ describe('a diary entry (screen 4b; spec 4.4b §5)', () => {
     expect(root.querySelector('.entry__delete .entry__error')).not.toBeNull();
   });
 });
+
+describe('a Celtic Cross in the diary (stage 8.3 §2)', () => {
+  it('is named «Celtic Cross» and keeps each paragraph under its number and place', async () => {
+    const places = ['present', 'challenge', 'crown', 'foundation', 'recent_past', 'near_future', 'self', 'environment',
+      'hopes_fears', 'outcome'] as const;
+    const cards = places.map((position, i) => ({ card_id: 'major-18-moon', position, reversed: i === 9, name: `Card ${i + 1}` }));
+    const answer = Object.fromEntries([['headline', 'Ten.'], ...places.map((_, i) => [`card${i + 1}`, `Text ${i + 1}.`])]);
+    const { api } = fakeApi({ ...ENTRY, kind: 'celtic_cross', topic: null, cards, answer });
+    const { root } = await mount(<DiaryEntry lang="en" id="e1" api={api} onSignedOut={vi.fn()} now={at(1)} send={vi.fn()} />);
+    await settle();
+    expect(root.querySelector('.eyebrow')!.textContent).toContain('Celtic Cross');
+    expect(root.querySelectorAll('.entry__cards .card-frame')).toHaveLength(10);
+    const labels = Array.from(root.querySelectorAll('.answer__label')).map((l) => l.textContent);
+    expect(labels[0]).toBe('1. Present · Card 1');
+    expect(labels[9]).toBe('10. Outcome · Card 10, reversed');
+  });
+});

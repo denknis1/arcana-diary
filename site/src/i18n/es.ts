@@ -173,8 +173,7 @@ export const es: Dict = {
   plusTitle: 'Ya usaste tus lecturas gratis de hoy',
   plusLead: 'Mañana puedes volver a sacar cartas, y tu carta del día siempre es gratis.',
   plusGives: 'Qué te da Plus',
-  plusBenefit1: 'Lecturas sin límite, cualquier día',
-  plusBenefit2: 'Tiradas más largas, como la Cruz Celta',
+  plusBenefit1: 'Lecturas sin límite, también la cruz celta', // etapa 8.3, decisión 70: un beneficio, no dos
   plusBenefit3: 'Todo tu diario, sin límite',
   plusEmailLabel: 'Tu correo: te escribimos una sola vez, cuando abra Plus',
   plusEmailPlaceholder: 'p. ej. tu@ejemplo.com',
@@ -381,6 +380,38 @@ export const es: Dict = {
   summaryWriting: 'Tu mes se está escribiendo. Vuelve en un minuto.',
   summaryFailed: 'Esta vez no pudimos escribir tu mes. Intenta más tarde.',
   summaryUsedUp: 'No pudimos escribir el resumen de este mes. Tus cartas del mes siguen aquí arriba.',
+  // stage 8.3: the Celtic Cross and the spreads overview (spec 2026-11-28 stage 8.3 §2, §3)
+  drawCeltic: 'Echar la cruz celta',
+  celticEyebrow: 'Tarot cruz celta · Diez cartas, gratis',
+  celticPlaceholder: 'p. ej. ¿Qué necesito entender de esta situación?',
+  dealtCeltic: 'Tus diez cartas están sobre la mesa. Se voltean una por una.',
+  noQuestionCeltic: 'Tu cruz celta para este momento',
+  celticTableLabel: 'La cruz y el báculo',
+  celticGoTo: 'Ir a la carta {n}: {position}, {name}',
+  posChallenge: 'Desafío',
+  posCrown: 'Corona',
+  posFoundation: 'Base',
+  posRecentPast: 'Pasado reciente',
+  posNearFuture: 'Futuro cercano',
+  posSelf: 'Tú',
+  posEnvironment: 'Entorno',
+  posHopesFears: 'Esperanzas y temores',
+  posOutcome: 'Resultado',
+  kindCeltic: 'Cruz celta',
+  earlierTenCards: '10 cartas',
+  crumbSpreads: 'Tiradas',
+  fmtCeltic: 'Cruz celta', // anchor of L-ES-27
+  fmtCelticHint: 'Diez cartas para mirar a fondo una pregunta',
+  fmtSpreads: 'Tiradas de tarot', // anchor of L-ES-22
+  fmtSpreadsHint: 'Qué tirada va con tu pregunta',
+  spreadLinkOne: 'Saca una carta', // L-ES-28
+  spreadLinkThree: 'Haz una tirada de 3 cartas', // L-ES-29
+  spreadLinkYesNo: 'Pregunta sí o no', // L-ES-30
+  spreadLinkLove: 'Haz una tirada de amor', // L-ES-31
+  spreadLinkDaily: 'Ve tu carta del día', // L-ES-32
+  spreadLinkCeltic: 'Echar la cruz celta', // L-ES-33
+  celticThreeLink: 'Prueba una tirada de 3 cartas', // L-ES-34
+  topicLabel: 'Tu tema (opcional)', // decisión 71: los botones de tema de la cruz (sus nombres: navLove, topicWork…)
 };
 
 // Every key is reviewed (stage 5): the list stays for the test and for later drafts.

@@ -53,7 +53,6 @@ export function PlusCard({ lang, tool, place = 'limit', focusOnShow = false }: P
       <h3 id={`${id}-title`}>{d.plusGives}</h3>
       <ul>
         <li>{d.plusBenefit1}</li>
-        <li>{d.plusBenefit2}</li>
         <li>{d.plusBenefit3}</li>
       </ul>
       <p class="small">{d.plusDiaryNote}</p>

@@ -104,3 +104,18 @@ describe('cleanQuestion', () => {
     expect(out.endsWith('😀')).toBe(true);
   });
 });
+
+describe('the Celtic Cross panel (stage 8.3 §2)', () => {
+  it('lays out ten cards with its own button, no topic, no count, counted as the celtic_cross tool', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const config = panelConfig('celtic_cross', lang);
+      expect([config.tool, config.kind, config.topic, config.countToggle, config.yesNoCount, config.placeholderKey]).toEqual([
+        'celtic_cross', 'celtic_cross', null, false, false, 'celticPlaceholder']);
+      expect(t(lang)[drawLabelKey(config, 'celtic_cross')]).toBe(lang === 'en' ? 'Lay out the Celtic Cross' : 'Echar la cruz celta');
+      expect(buildCreateBody(config, { kind: 'celtic_cross', question: ' Work? ', situation: null, tz: 'Europe/Madrid' }))
+        .toEqual({ lang, kind: 'celtic_cross', question: 'Work?', tz: 'Europe/Madrid' });
+    }
+    expect(cardsFor('celtic_cross')).toBe(10);
+    expect(toolFor(panelConfig('celtic_cross', 'en'), 'celtic_cross')).toBe('celtic_cross');
+  });
+});

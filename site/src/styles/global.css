@@ -376,7 +376,7 @@ main:focus { outline: none; } /* <main tabindex="-1"> takes focus from the skip 
 }
 .diary-item__meta { font-size: var(--font-size-small); color: var(--color-day-text-muted); }
 .diary-item__question { font-weight: 600; }
-.diary-item__cards { display: flex; gap: var(--space-1); }
+.diary-item__cards { display: flex; flex-wrap: wrap; gap: var(--space-1); } /* ten cards of a Celtic Cross wrap */
 .diary-item__cards img { width: 32px; height: auto; aspect-ratio: var(--card-ratio); border-radius: var(--radius-card); }
 .diary-item__cards img.is-reversed { transform: rotate(180deg); }
 .diary-item__headline { color: var(--color-day-text-muted); }

@@ -227,7 +227,7 @@ export function statusKey(state: NightState): DictKey | null {
   if (state.phase !== 'reading') return null;
   if (state.stream === 'restoring') return 'restoring';
   if (state.stream === 'lost') return 'streamLost';
-  if (!allRevealed(state)) return cardsCount(state) === 3 ? 'dealtThree' : 'dealtOne';
+  if (!allRevealed(state)) return cardsCount(state) === 10 ? 'dealtCeltic' : cardsCount(state) === 3 ? 'dealtThree' : 'dealtOne';
   if (!state.answer.started) return 'writing';
   if (state.stream !== 'done') return 'writing';
   const last = state.followups[state.followups.length - 1];

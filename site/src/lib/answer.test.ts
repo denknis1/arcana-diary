@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_ANSWER, answerBlocks, answerFromView, applyAnswerEvent, type Answer } from './answer';
+import { EMPTY_ANSWER, answerBlocks, answerFromView, applyAnswerEvent, pickSections, type Answer } from './answer';
 import type { SseEvent } from './sse';
 import type { DrawnCard, ReadingView } from './types';
 
@@ -44,8 +44,8 @@ describe('answerBlocks', () => {
       text('synthesis', 'Together'), text('card1', 'Tower text')]);
     expect(answerBlocks(answer, CARDS)).toEqual([
       { kind: 'headline', text: 'Head' },
-      { kind: 'card', text: 'Tower text', card: CARDS[0] },
-      { kind: 'card', text: 'Moon text', card: CARDS[1] },
+      { kind: 'card', text: 'Tower text', card: CARDS[0], n: 1 },
+      { kind: 'card', text: 'Moon text', card: CARDS[1], n: 2 },
       { kind: 'synthesis', text: 'Together' },
       { kind: 'step', text: 'Talk to someone.' },
     ]);
@@ -54,6 +54,19 @@ describe('answerBlocks', () => {
   it('drops empty sections and card sections without a card', () => {
     const answer = run([text('headline', '   '), text('card3', 'Third'), text('why', 'Because')]);
     expect(answerBlocks(answer, CARDS.slice(0, 1))).toEqual([{ kind: 'why', text: 'Because' }]);
+  });
+});
+
+describe('the Celtic Cross (stage 8.3)', () => {
+  it('reads card4 to card10 and ties each to its card with its number', () => {
+    const cards = Array.from({ length: 10 }, (_, i) => ({ ...CARDS[0], card_id: `c${i + 1}` }));
+    const answer = run([text('card10', 'Tenth'), text('card4', 'Fourth'), text('headline', 'Head')]);
+    expect(answerBlocks(answer, cards)).toEqual([
+      { kind: 'headline', text: 'Head' },
+      { kind: 'card', text: 'Fourth', card: cards[3], n: 4 },
+      { kind: 'card', text: 'Tenth', card: cards[9], n: 10 },
+    ]);
+    expect(pickSections({ card10: 'x', card11: 'y' })).toEqual({ card10: 'x' });
   });
 });
 

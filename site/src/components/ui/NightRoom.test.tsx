@@ -269,3 +269,17 @@ describe('earlier readings on the same topic (stage 8.2 §2)', () => {
       { name: 'earlier_signin_click', tool: 'love', lang: 'en', params: {} }]);
   });
 });
+
+// Stage 8.3 §2: a Celtic Cross in «Earlier on this topic» shows «10 cards» instead of ten names
+describe('an earlier Celtic Cross (stage 8.3 §2)', () => {
+  it('an earlier Celtic Cross shows «10 cards», not ten names', async () => {
+    const earlier = [{ id: 'e3', created_at: '2026-11-20T18:00:00Z', kind: 'celtic_cross' as const,
+      cards: Array.from({ length: 10 }, (_, i) => ({ card_id: 'major-18-moon', name: 'The Moon', position: 'card' as const,
+        reversed: i === 1 })), outcome: null }];
+    const reading: ReadingCreated = { id: 'r9', lang: 'en', kind: 'three', verdict: null, soft_line: null, remaining: 1,
+      earlier, cards: [{ card_id: 'major-18-moon', name: 'The Moon', position: 'past', reversed: false }] };
+    const { root } = await mount(room(shown(reading, { headline: 'Open up.' }), { config: panelConfig('love', 'en'), threeCards: true,
+      save: { saved: true, href: '/diary?r=r9', onSave: vi.fn() } }));
+    expect(root.querySelector('.earlier li > span')!.textContent).toBe('20 November 2026 · Celtic Cross · 10 cards');
+  });
+});

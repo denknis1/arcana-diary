@@ -59,7 +59,7 @@ export default function ReadingIsland({ lang, page, cardId, cardName, showBacks 
   const input = useRef<HTMLInputElement>(null);
   const run = useRef(0); // each draw is a run; a closed room ignores the late answers of its run
   const drawn = useRef({ at: 0, tz: undefined as string | undefined, question: '', id: '', tool: config.tool as Tool,
-    cards: cardsFor(config.kind) as CardCount, signedIn: false });
+    cards: cardsFor(config.kind), signedIn: false });
   const previous = useRef<NightState>(CLOSED);
   const inHistory = useRef(false); // the room's history entry is on top
   const shownFor = useRef(0); // the run that already sent reading_shown

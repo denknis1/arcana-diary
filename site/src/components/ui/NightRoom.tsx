@@ -15,13 +15,14 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { fill, t, type DictKey } from '../../i18n';
 import { answerBlocks } from '../../lib/answer';
+import { POSITION_KEYS, cardLabel } from '../../lib/celtic';
 import { CARD_BACK } from '../../lib/deck';
 import { errorMessageKey, needsHelpLink } from '../../lib/errors';
 import { handleDialogKey } from '../../lib/focus';
 import { answerVisible, cardVotes, followupNow, lastFollowupLost, readingShown, statusKey, timedSpread, type NightState } from '../../lib/nightRoom';
 import type { PanelConfig } from '../../lib/panel';
 import { drawnCardLink } from '../../lib/routes';
-import type { DrawnCard, Lang, Position, Vote } from '../../lib/types';
+import type { Lang, Vote } from '../../lib/types';
 import { CardArt, CardName } from './CardFace';
 import { CrisisView } from './CrisisView';
 import { EarlierBlock, EarlierGuest } from './EarlierBlock';
@@ -58,15 +59,7 @@ export interface SaveSlot {
   onSave: () => void;
 }
 
-const POSITION_KEYS: Record<Position, DictKey | null> = { past: 'posPast', present: 'posPresent', path: 'posPath', card: null };
 const VOTE_KEYS: Record<Vote, DictKey> = { yes: 'voteYes', no: 'voteNo', unclear: 'voteUnclear' };
-
-function cardLabel(card: DrawnCard, lang: Lang): string {
-  const d = t(lang);
-  const position = POSITION_KEYS[card.position];
-  const name = card.reversed ? `${card.name}, ${d.reversedTag.toLowerCase()}` : card.name;
-  return position ? `${d[position]} · ${name}` : name;
-}
 
 export function NightRoom(props: NightRoomProps) {
   const { state, lang, config } = props;

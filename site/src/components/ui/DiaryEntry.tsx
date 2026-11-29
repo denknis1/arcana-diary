@@ -9,6 +9,7 @@ import { fill, t } from '../../i18n';
 import type { AccountApi, DiaryEntry as Entry, Outcome } from '../../lib/accountApi';
 import { analyticsEvent, sendEvent, type AnalyticsEvent } from '../../lib/analytics';
 import { answerBlocks, answerFromView } from '../../lib/answer';
+import { cardLabel, isCeltic } from '../../lib/celtic';
 import type { ApiResult } from '../../lib/api';
 import { NOTE_MAX, afterDays, formatDate, kindKey, noteLeft, outcomeOpen, outcomeOpensOn } from '../../lib/diary';
 import { errorMessageKey, needsHelpLink, reasonOf, type ErrorKind } from '../../lib/errors';
@@ -193,7 +194,9 @@ export function DiaryEntry({ lang, id, api, onSignedOut, now = () => new Date(),
           ) : null}
           {answerBlocks(answer, entry.cards).map((block, i) => {
             if (block.kind === 'headline') return null;
-            const label = block.kind === 'card' ? block.card.name : block.kind === 'step' ? d.stepLabel : block.kind === 'why' ? d.whyPrefix : null;
+            // stage 8.3: a Celtic Cross paragraph keeps its number and place, as under the reading
+            const card = block.kind === 'card' ? (isCeltic(entry.cards) ? cardLabel(block.card, lang, block.n) : block.card.name) : null;
+            const label = card ?? (block.kind === 'step' ? d.stepLabel : block.kind === 'why' ? d.whyPrefix : null);
             return (
               <div key={i}>
                 {label ? <span class="answer__label">{label}</span> : null}

@@ -47,6 +47,7 @@ export function formatDate(iso: string | Date, lang: Lang, timeZone?: string): s
 
 /** How a diary entry is named: by the tool it came from. */
 export function kindKey(kind: Kind, topic: string | null): DictKey {
+  if (kind === 'celtic_cross') return 'kindCeltic'; // stage 8.3: «Celtic Cross» / «Cruz celta»
   if (topic === 'love') return 'navLove';
   if (kind === 'yes_no') return 'navYesNo';
   if (kind === 'three') return 'diaryKindThree';

@@ -3,7 +3,7 @@
 import type { DictKey } from '../i18n';
 import type { CardCount, CreateBody, Kind, Lang, Situation, Tool } from './types';
 
-export type PanelPage = 'home' | 'one_card' | 'yes_no' | 'love' | 'card' | 'three_cards';
+export type PanelPage = 'home' | 'one_card' | 'yes_no' | 'love' | 'card' | 'three_cards' | 'celtic_cross';
 
 export interface PanelConfig {
   page: PanelPage;
@@ -37,6 +37,8 @@ export function panelConfig(page: PanelPage, lang: Lang, cardId: string | null =
       return { ...base, tool: 'love', kind: 'three', situations: true, topic: 'love', placeholderKey: 'lovePlaceholder' };
     case 'three_cards': // /es/tiradas/3-cartas (spec stage 6 §5): past, present, where it's heading
       return { ...base, tool: 'three_cards', kind: 'three', placeholderKey: 'homePlaceholder' };
+    case 'celtic_cross': // /spreads/celtic-cross, /es/tiradas/cruz-celta (stage 8.3 §2): ten cards, no topic
+      return { ...base, tool: 'celtic_cross', kind: 'celtic_cross', placeholderKey: 'celticPlaceholder' };
     case 'card':
       return { ...base, tool: 'one_card', entry: 'card_page', kind: 'card_page', cardId, placeholderKey: 'cardPlaceholder' };
   }
@@ -50,6 +52,7 @@ export function initialKind(config: PanelConfig, hash: string): Kind {
 export function drawLabelKey(config: PanelConfig, kind: Kind, count: CardCount = 1): DictKey {
   if (config.page === 'card') return 'drawForQuestion';
   if (config.page === 'love') return 'drawLove';
+  if (kind === 'celtic_cross') return 'drawCeltic';
   return cardsFor(kind, count) === 3 ? 'drawThree' : 'drawOne';
 }
 
@@ -58,8 +61,9 @@ export function toolFor(config: PanelConfig, kind: Kind): Tool {
   return config.countToggle && kind === 'one' ? 'one_card' : config.tool;
 }
 
-/** The cards a draw deals: three for `three`, and for yes/no the chosen count. */
-export function cardsFor(kind: Kind, count: CardCount = 1): CardCount {
+/** The cards a draw deals: three for `three`, ten for the Celtic Cross, and for yes/no the chosen count. */
+export function cardsFor(kind: Kind, count: CardCount = 1): number {
+  if (kind === 'celtic_cross') return 10;
   return kind === 'three' || (kind === 'yes_no' && count === 3) ? 3 : 1;
 }
 

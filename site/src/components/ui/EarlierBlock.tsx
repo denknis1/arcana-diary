@@ -20,7 +20,8 @@ export function EarlierBlock({ lang, tool, earlier }: { lang: Lang; tool: Tool; 
         {earlier.map((item) => {
           const date = formatDate(item.created_at, lang);
           const cards = item.cards.map((card) => (card.reversed ? `${card.name} (${d.reversedTag.toLowerCase()})` : card.name));
-          const parts = [date, d[earlierKindKey(item.kind)], cards.join(', ')];
+          // stage 8.3 §2: a Celtic Cross shows «10 cards» instead of ten names
+          const parts = [date, d[earlierKindKey(item.kind)], item.kind === 'celtic_cross' ? d.earlierTenCards : cards.join(', ')];
           if (item.outcome) parts.push(d[OUTCOME_KEYS[item.outcome]]);
           return (
             <li key={item.id}>
