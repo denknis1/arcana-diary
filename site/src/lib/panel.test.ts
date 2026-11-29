@@ -109,7 +109,7 @@ describe('cleanQuestion', () => {
 });
 
 describe('the Celtic Cross panel (stage 8.3 §2)', () => {
-  it('lays out ten cards with its own button, no topic, no count, counted as the celtic_cross tool', () => {
+  it('lays out ten cards with its own button, topic buttons (none picked), no count, counted as the celtic_cross tool', () => {
     for (const lang of ['en', 'es'] as const) {
       const config = panelConfig('celtic_cross', lang);
       expect([config.tool, config.kind, config.topic, config.countToggle, config.yesNoCount, config.placeholderKey]).toEqual([

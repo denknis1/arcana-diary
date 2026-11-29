@@ -39,7 +39,7 @@ export function panelConfig(page: PanelPage, lang: Lang, cardId: string | null =
       return { ...base, tool: 'love', kind: 'three', situations: true, topic: 'love', placeholderKey: 'lovePlaceholder' };
     case 'three_cards': // /es/tiradas/3-cartas (spec stage 6 §5): past, present, where it's heading
       return { ...base, tool: 'three_cards', kind: 'three', placeholderKey: 'homePlaceholder' };
-    case 'celtic_cross': // /spreads/celtic-cross, /es/tiradas/cruz-celta (stage 8.3 §2): ten cards, no topic
+    case 'celtic_cross': // /spreads/celtic-cross, /es/tiradas/cruz-celta (stage 8.3 §2): ten cards, optional topic buttons
       return { ...base, tool: 'celtic_cross', kind: 'celtic_cross', topicChoice: true, placeholderKey: 'celticPlaceholder' };
     case 'card':
       return { ...base, tool: 'one_card', entry: 'card_page', kind: 'card_page', cardId, placeholderKey: 'cardPlaceholder' };

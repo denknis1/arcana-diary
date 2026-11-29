@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendEvent } from '../../lib/analytics';
@@ -22,7 +24,10 @@ vi.mock('../../lib/analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/analytics')>()), sendEvent: vi.fn(),
 }));
 
+const realScrollIntoView = Element.prototype.scrollIntoView;
+
 afterEach(() => {
+  Element.prototype.scrollIntoView = realScrollIntoView;
   cleanup();
   vi.mocked(sendEvent).mockClear();
 });
@@ -332,17 +337,78 @@ describe('the Celtic Cross (stage 8.3 §2)', () => {
     expect(root.querySelector('.answer__synthesis')!.textContent).toBe('Together.');
   });
 
-  it('a card on the table scrolls to its paragraph and leaves the focus where it is', async () => {
-    const { root } = await mountCross('en');
+  const spyScroll = () => {
     const scrolled: string[] = [];
     Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this.id); };
+    return scrolled;
+  };
+
+  it('a card on the table scrolls to its paragraph and leaves the focus where it is', async () => {
+    const { root } = await mountCross('en');
+    const scrolled = spyScroll();
     const tower = root.querySelector<HTMLButtonElement>('.celtic__card--across .celtic__hit')!;
     expect(tower.getAttribute('aria-label')).toBe('Go to card 2: Challenge, The Tower, reversed');
-    const before = document.activeElement;
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
     await click(tower);
     expect(scrolled).toEqual(['celtic-card-2']);
-    expect(document.activeElement).toBe(before);
+    expect(document.activeElement).toBe(field);
+    expect(focused).not.toHaveBeenCalled();
+    focused.mockRestore();
+    field.remove();
     expect(root.querySelectorAll('.celtic__hit')).toHaveLength(10);
+  });
+
+  it('the table buttons are for a finger only: out of the tab order and the accessibility tree', async () => {
+    const { root } = await mountCross('en');
+    for (const hit of Array.from(root.querySelectorAll('.celtic__hit'))) {
+      expect(hit.getAttribute('tabindex')).toBe('-1');
+      expect(hit.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('the legend rows are buttons only once the answer is there, and plain text before', async () => {
+    const { root } = await mountCross('en');
+    const rows = Array.from(root.querySelectorAll('.celtic__legend li'));
+    expect(rows).toHaveLength(10);
+    for (const row of rows) expect(row.firstElementChild?.tagName).toBe('BUTTON');
+    expect(root.querySelectorAll('.celtic__legend button[type="button"]')).toHaveLength(10);
+    expect(root.querySelector('.celtic__legend li button')!.getAttribute('aria-label')).toBe('Go to card 1: Present, The Moon');
+    const dealing = [{ type: 'open' }, { type: 'created', reading: cross('en'), reducedMotion: false }] as NightAction[];
+    const { root: early } = await mount(room(dealing.reduce(nightReducer, CLOSED), { config: panelConfig('celtic_cross', 'en'), question: '' }));
+    expect(early.querySelectorAll('.celtic__legend li')).toHaveLength(10);
+    expect(early.querySelectorAll('.celtic__legend button')).toHaveLength(0);
+  });
+
+  it('a legend row scrolls to its paragraph, without moving the focus: card 1 and card 2', async () => {
+    const { root } = await mountCross('en');
+    const scrolled = spyScroll();
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.celtic__legend button');
+    await click(buttons[0]);
+    await click(buttons[1]);
+    expect(scrolled).toEqual(['celtic-card-1', 'celtic-card-2']);
+    expect(buttons[1].getAttribute('aria-label')).toBe(root.querySelector('.celtic__card--across .celtic__hit')!.getAttribute('aria-label'));
+    expect(document.activeElement).toBe(field);
+    expect(focused).not.toHaveBeenCalled();
+    focused.mockRestore();
+    field.remove();
+  });
+
+  it('card 1 stays above card 2 where they overlap: its hit button outranks card 2, and card 1 has no stacking context', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/global.css'), 'utf8');
+    const z = (selector: string) => {
+      const rule = css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? '';
+      return rule.match(/z-index:\s*([\w-]+)/)?.[1];
+    };
+    expect(z('.celtic__card--across')).toBe('1');
+    expect(z('.celtic__card--center')).toBe('auto'); // so its hit button (z 3) joins card 2's level, not card 1's own
+    expect(Number(z('.celtic__hit'))).toBeGreaterThan(Number(z('.celtic__card--across')));
   });
 
   it('while the cards are dealt the table has no buttons and the title is the question', async () => {

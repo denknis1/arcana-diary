@@ -373,6 +373,7 @@ export const en = {
   summaryTitle: 'Your month in a few lines',
   summaryButton: 'Write my month in a few lines',
   summarySoft: 'This reads your cards, not your future.',
+  softLineCards: 'This reads your cards, not your future.',
   summaryStreaming: 'Writing your month…',
   summaryDone: 'Your month is written.',
   summaryTooFew: 'Your month can be written once it has 3 readings or 7 cards of the day.',

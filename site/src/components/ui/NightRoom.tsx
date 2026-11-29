@@ -82,7 +82,7 @@ export function NightRoom(props: NightRoomProps) {
   const reading = state.reading;
   const cards = reading?.cards ?? [];
   const three = cards.length === 3;
-  const celtic = isCeltic(cards); // stage 8.3: the cross and the staff
+  const celtic = reading?.kind ? reading.kind === 'celtic_cross' : isCeltic(cards); // stage 8.3: the cross and the staff
   // one row of text links per drawn card (owner decision 41), none on the card page: its card is the page itself
   const drawnRows = config.entry === 'card_page' ? [] : cards
     .map((card) => drawnCardLink(card, config.tool, lang, Boolean(reading?.verdict)))
@@ -196,7 +196,7 @@ export function NightRoom(props: NightRoomProps) {
             <div class="night__text">
               <h2 id="night-title" class="answer__headline" tabIndex={-1} ref={title}>{headline || quoted}</h2>
               {state.softLine ? <p class="answer__soft">{state.softLine}</p> : null}
-              {celtic ? <p class="answer__soft">{d.summarySoft}</p> : null}
+              {celtic ? <p class="answer__soft">{d.softLineCards}</p> : null}
               {reading.verdict ? (
                 <div class="verdict">
                   <p class="verdict__word"><VerdictIcon value={reading.verdict.value} />{reading.verdict.label}</p>

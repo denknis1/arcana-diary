@@ -373,6 +373,7 @@ export const es: Dict = {
   summaryTitle: 'Tu mes en pocas líneas',
   summaryButton: 'Escribe mi mes en pocas líneas',
   summarySoft: 'Esto lee tus cartas, no tu futuro.',
+  softLineCards: 'Esto lee tus cartas, no tu futuro.',
   summaryStreaming: 'Escribiendo tu mes…',
   summaryDone: 'Tu mes está escrito.',
   summaryTooFew: 'Tu mes se puede escribir cuando tenga 3 lecturas o 7 cartas del día.',
