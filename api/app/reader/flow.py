@@ -23,7 +23,7 @@ from app.cards import label
 from app.config import EARLIER_LIMIT, FOLLOWUP_ATTEMPTS, FOLLOWUP_LIMIT, HISTORY_LIMIT, RETRY_LIMIT, cost_usd
 from app.db import DatabaseUnavailable
 from app.reader import check, compose, rewrite
-from app.reader.engine import Chunk, run_stream
+from app.reader.engine import Chunk, Finished, run_stream
 from app.reader.finalize import finalize
 from app.reader.sections import SECTION_ORDER, Event, SectionParser
 from app.safety import content
@@ -46,6 +46,11 @@ def reader_effort(kind: str, default: str | None) -> str | None:
 
 def reader_max_tokens(kind: str) -> int:
     return CELTIC_MAX_TOKENS if kind == "celtic_cross" else READER_MAX_TOKENS
+
+
+def reader_rewrite_attempts(kind: str) -> int:
+    """Decision 78: a Celtic Cross section whose gender rewrite was rejected gets one more attempt; others, one."""
+    return 2 if kind == "celtic_cross" else 1
 
 
 def sse(event: str, data: dict) -> str:
@@ -307,32 +312,41 @@ def record_guard(conn, ctx, result, lang: str, day, reading_id) -> None:
         })
 
 
-def rewrite_section(ctx, lang: str, section_name: str, text: str, *, terms, reading_id=None) -> str | None:
-    """Stage 4.7: one call that rewrites a Spanish section without gendered forms for the reader (rewrite.py);
+def rewrite_section(ctx, lang: str, section_name: str, text: str, *, terms, reading_id=None,
+                    attempts: int = 1) -> str | None:
+    """Stage 4.7: a call that rewrites a Spanish section without gendered forms for the reader (rewrite.py);
     the rewritten text, or None to keep the original — English, the daily budget spent, a database or model
-    failure, or an answer that fails the checks. The call gets an llm_calls row (purpose "rewrite")."""
+    failure, or an answer that fails the checks. Each call gets an llm_calls row (purpose "rewrite").
+    Decision 78: with attempts > 1 a reply the checks rejected (the model answered) is tried again on the same
+    input, the budget checked again; a timeout or a provider failure is not."""
     if lang not in rewrite.REWRITE_LANGS:
         return None
-    try:
-        if over_budget(ctx):
+    for attempt in range(attempts):
+        try:
+            if over_budget(ctx):
+                return None
+        except DatabaseUnavailable:
             return None
-    except DatabaseUnavailable:
-        return None
-    new, outcome, max_tokens = rewrite.call_rewrite(ctx.reader, lang, text, terms)
-    try:
-        with ctx.db.connect() as conn:
-            log_call(conn, ctx, reading_id, "rewrite", ctx.reader.model, rewrite.REWRITE_VERSION, outcome, max_tokens)
-    except Exception as exc:  # the database is down, or migration 006 has not run: the answer must not break
-        log.warning("rewrite call not logged: %s", type(exc).__name__)
-    log.info("gender rewrite of %s: %s", section_name, "taken" if new else "original kept")
-    return new
+        new, outcome, max_tokens = rewrite.call_rewrite(ctx.reader, lang, text, terms)
+        try:
+            with ctx.db.connect() as conn:
+                log_call(conn, ctx, reading_id, "rewrite", ctx.reader.model, rewrite.REWRITE_VERSION, outcome,
+                         max_tokens)
+        except Exception as exc:  # the database is down, or migration 006 has not run: the answer must not break
+            log.warning("rewrite call not logged: %s", type(exc).__name__)
+        log.info("gender rewrite of %s (attempt %d): %s", section_name, attempt + 1,
+                 "taken" if new else "original kept")
+        if new or not isinstance(outcome, Finished):
+            return new
+    return None
 
 
-def rewrite_sections(ctx, lang: str, sections: dict[str, str], terms, reading_id=None) -> dict[str, str]:
-    """rewrite_section for each section at once (one call each, in parallel): {section: new text} for those
-    rewritten."""
+def rewrite_sections(ctx, lang: str, sections: dict[str, str], terms, reading_id=None,
+                     attempts: int = 1) -> dict[str, str]:
+    """rewrite_section for each section at once (in parallel): {section: new text} for those rewritten."""
     def one(name: str) -> str | None:
-        return rewrite_section(ctx, lang, name, sections[name], terms=terms, reading_id=reading_id)
+        return rewrite_section(ctx, lang, name, sections[name], terms=terms, reading_id=reading_id,
+                               attempts=attempts)
 
     names = list(sections)
     if len(names) <= 1:
@@ -425,7 +439,8 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
     live = check.live_terms(ctx.terms, lang, reading["guard_group"])
     try:
         final, rewritten = rewrite.rewrite_answer(
-            final, streamed, lang, lambda todo: rewrite_sections(ctx, lang, todo, live, reading["id"]))
+            final, streamed, lang, lambda todo: rewrite_sections(ctx, lang, todo, live, reading["id"],
+                                          reader_rewrite_attempts(kind)))
     except Exception:  # Fable review I4: nothing after the stream may lose the finished answer
         log.exception("gender rewrite failed: the answer stays as written")
         rewritten = {}

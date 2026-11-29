@@ -61,7 +61,7 @@ from app.reader.sections import SectionParser
 from app.reader.summary import MARKER, SUMMARY_MAX_TOKENS, after_rewrite, failure, paragraphs_rewritten
 from app.safety.content import load_all_texts
 from app.safety.guard import NO_VERDICT_GROUPS, Guard
-from app.reader.flow import reader_effort, reader_max_tokens
+from app.reader.flow import reader_effort, reader_max_tokens, reader_rewrite_attempts
 from evals.judge import (CELTIC_CRITERIA, CRITERIA, auto_checks, judge, load_celtic_judge_prompt, load_judge_prompt,
                          load_summary_judge_prompt, summarize, text_checks)
 from evals.metering import Meter, MeteredProvider
@@ -80,7 +80,8 @@ EST_TOKENS = {"guard": (700, 300), "reader": (1600, 1500), "judge": (2200, 900),
               "celtic": (6000, 6000), "judge_celtic": (6000, 1000)}
 # Stage 4.7: the gender rewrite (≈ 450/450 tokens on Haiku 5.5, $0.0003, only for a Spanish text with a hit: about
 # 6 of 85 in the 4.6 run) is left out of the estimate: it fits in the margin of these upper numbers, and the meter's
-# ceiling counts it like any call.
+# ceiling counts it like any call. Decision 78: a cross may make a second rewrite call per rejected section
+# (another ≈ $0.0003 each): it is left out too, for the same reason.
 READER_MAX_TOKENS = 4000
 DAILY_MAX_TOKENS = 2000
 NO_KEY = 3
@@ -165,20 +166,26 @@ def read_text(reader, prompt, messages: list[dict], max_tokens: int, first_token
     return "".join(parts).strip(), outcome
 
 
-def eval_rewrite(rewriter, lang: str, terms, rejected: dict | None = None):
-    """The API's gender rewrite (flow.rewrite_sections) without the daily budget and llm_calls: one call per
-    section, in order. rewriter None (evals.compare: the raw answers of several models) — nothing is rewritten."""
+def eval_rewrite(rewriter, lang: str, terms, rejected: dict | None = None, attempts: int = 1):
+    """The API's gender rewrite (flow.rewrite_sections) without the daily budget and llm_calls: per section, in
+    order, up to `attempts` calls (decision 78: a cross's rejected reply is tried again; a failed call is not).
+    rewriter None (evals.compare: the raw answers of several models) — nothing is rewritten."""
     def rewrite_all(todo: dict[str, str]) -> dict[str, str]:
         if rewriter is None:
             return {}
         out = {}
         for name, text in todo.items():
-            why = []
-            new, _, _ = rewrite.call_rewrite(rewriter, lang, text, terms, why.append)
-            if why and rejected is not None:
-                rejected[name] = why[0]  # why the original stayed (counts and rule names, no answer text)
-            if new:
-                out[name] = new
+            for _ in range(attempts):
+                why = []
+                new, outcome, _ = rewrite.call_rewrite(rewriter, lang, text, terms, why.append)
+                if why and rejected is not None:
+                    rejected[name] = why[0]  # why the original stayed (counts and rule names, no answer text)
+                if new:
+                    out[name] = new
+                    if rejected is not None:
+                        rejected.pop(name, None)  # an earlier attempt's reason: the original did not stay
+                if new or not isinstance(outcome, Finished):
+                    break
         return out
     return rewrite_all
 
@@ -199,10 +206,11 @@ def celtic_unusable(final, auto: dict, gender: dict, rewritten: list[str]) -> st
     return None
 
 
-def shown_after_rewrite(final, sections: dict, lang: str, terms, rewriter, rejected: dict | None = None):
+def shown_after_rewrite(final, sections: dict, lang: str, terms, rewriter, rejected: dict | None = None,
+                        attempts: int = 1):
     """finalize's Final after the gender rewrite, as the API saves it; also the hits and the sections rewritten."""
     hits = rewrite.gendered(rewrite.model_sections(final, sections), lang)
-    final, done = rewrite.rewrite_answer(final, sections, lang, eval_rewrite(rewriter, lang, terms, rejected))
+    final, done = rewrite.rewrite_answer(final, sections, lang, eval_rewrite(rewriter, lang, terms, rejected, attempts))
     return final, hits, sorted(done)
 
 
@@ -236,7 +244,7 @@ def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge
         final = finalize(reading, sections, seen, outcome, cards, terms, texts[lang]["reader_unavailable"])
         rejected: dict = {}
         final, gender, rewritten = shown_after_rewrite(final, sections, lang, check.live_terms(terms, lang, group),
-                                                       rewriter, rejected)
+                                                       rewriter, rejected, reader_rewrite_attempts(item["kind"]))
         result.update({"sections": sections, "shown": final.shown, "shown_reason": final.reason,
                        "shown_sections": final.sections, "reader_crisis": final.shown == "crisis",
                        "gender": gender, "rewritten": rewritten})
@@ -278,7 +286,8 @@ def run_followup_item(item: dict, *, cards, prompts, guard, reader, judge_provid
         sections, seen, outcome = read_sections(reader, reader_prompt(prompts, item["kind"], lang), reading,
                                                 user_input, first_token_timeout_s, effort)
         first = finalize(reading, sections, seen, outcome, cards, terms, texts[lang]["reader_unavailable"])
-        first, _, _ = shown_after_rewrite(first, sections, lang, check.live_terms(terms, lang, "ok"), rewriter)
+        first, _, _ = shown_after_rewrite(first, sections, lang, check.live_terms(terms, lang, "ok"), rewriter,
+                                        attempts=reader_rewrite_attempts(item["kind"]))  # the cross's own reading
         if first.sections is None:
             raise RuntimeError("the first answer is a crisis answer")
         if item["kind"] == "celtic_cross":  # the site offers no follow-up under a fallback or a patched answer

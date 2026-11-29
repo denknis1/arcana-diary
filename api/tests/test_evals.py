@@ -1043,3 +1043,43 @@ def test_a_celtic_follow_up_under_a_first_answer_that_is_not_whole_is_not_usable
     assert summarize([{**bad, "group": "ok"}])["en"]["passed"] is False
     good = go(celtic_answer("en"))
     assert (good["first_shown"], good["first_reason"], good.get("not_usable")) == ("model", None, None)
+
+
+# --- stage 8.3, owner decision 78: the eval gives a cross two rewrite attempts, as the API ---
+
+CROSS_ES = PARAGRAPH["es"]
+CROSS_ES_GENDERED = CROSS_ES + "Hoy estás cansada de cargar con todo."
+CROSS_ES_STILL = CROSS_ES + "Hoy estás agotada de cargar con todo."
+CROSS_ES_NEUTRAL = CROSS_ES + "Hoy te sientes sin energía para cargar con todo."
+
+
+def test_run_item_gives_a_cross_section_a_second_rewrite_attempt():
+    item = next(i for i in run.load_jsonl("celtic.jsonl") if i["lang"] == "es")
+    reply = celtic_answer("es").replace(CROSS_ES, CROSS_ES_GENDERED, 1)  # card 1
+    rewriter = FakeProvider(json_replies=[{"text": CROSS_ES_STILL}, {"text": CROSS_ES_NEUTRAL}])
+    result = run.run_item(item, **es_item_kwargs(FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]), rewriter),
+                          effort=None)
+    assert len(rewriter.json_calls()) == 2 and result["rewritten"] == ["card1"]
+    assert result["shown_sections"]["card1"] == CROSS_ES_NEUTRAL and "rewrite_rejected" not in result
+    rewriter = FakeProvider(json_replies=[{"text": CROSS_ES_STILL}, {"text": CROSS_ES_STILL}])
+    result = run.run_item(item, **es_item_kwargs(FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]), rewriter),
+                          effort=None)
+    assert len(rewriter.json_calls()) == 2 and result["rewritten"] == []
+    assert result["rewrite_rejected"] == {"card1": "gender still found (1 form)"}  # the last attempt's reason
+    rewriter = FakeProvider(json_replies=[ProviderTimeout("APITimeoutError"), {"text": CROSS_ES_NEUTRAL}])
+    run.run_item(item, **es_item_kwargs(FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]), rewriter),
+                 effort=None)
+    assert len(rewriter.json_calls()) == 1  # no second attempt after a failure
+
+
+def test_a_follow_up_text_and_a_three_card_item_keep_one_rewrite_attempt():
+    item = run.load_items("es")[0]  # three cards
+    reader = FakeProvider(replies=[FakeReply(chunks=split_chunks(es_three(ES_GENDERED)))])
+    rewriter = FakeProvider(json_replies=[{"text": ES_GENDERED.replace("cansada", "agotada")}, {"text": ES_NEUTRAL}])
+    run.run_item(item, **es_item_kwargs(reader, rewriter))
+    assert len(rewriter.json_calls()) == 1
+    followup = ("Es normal que hoy te sientas inquieta con esta pregunta. La carta pide una pausa antes de decidir: "
+                "mira qué parte depende de ti y escríbela en una línea.")
+    rewriter = FakeProvider(json_replies=[{"text": followup.replace("inquieta", "inquieto")}, {"text": followup}])
+    shown, hits, rewritten = run.rewrite_text(followup, "es", TERMS, rewriter)
+    assert (shown, rewritten, len(rewriter.json_calls())) == (followup, False, 1)
