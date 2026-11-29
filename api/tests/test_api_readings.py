@@ -1111,6 +1111,14 @@ def test_a_celtic_cross_streams_ten_paragraphs_with_its_own_prompt_and_ceiling(a
     assert log == [{"purpose": "reader", "prompt_version": "reader.celtic.en.v1"}]
 
 
+def test_a_cross_reads_with_effort_low_and_the_other_kinds_with_the_configured_one(api):
+    """Owner decision 76: effort low for the cross only; the follow-ups keep the default."""
+    stream(api, create(api, kind="celtic_cross", question="What do I need to see about my work right now?")["id"])
+    stream(api, create(api, kind="three")["id"])
+    cross, three = api.reader.calls[0], api.reader.calls[1]
+    assert cross["effort"] == "low" and three["effort"] == api.ctx.settings.reader_effort
+
+
 def test_the_other_kinds_keep_the_v8_prompt_and_4000_tokens(api):
     body = create(api, kind="three")
     stream(api, body["id"])

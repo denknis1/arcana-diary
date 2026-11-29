@@ -61,7 +61,7 @@ from app.reader.sections import SectionParser
 from app.reader.summary import MARKER, SUMMARY_MAX_TOKENS, after_rewrite, failure, paragraphs_rewritten
 from app.safety.content import load_all_texts
 from app.safety.guard import NO_VERDICT_GROUPS, Guard
-from app.reader.flow import reader_max_tokens
+from app.reader.flow import reader_effort, reader_max_tokens
 from evals.judge import (CELTIC_CRITERIA, CRITERIA, auto_checks, judge, load_celtic_judge_prompt, load_judge_prompt,
                          load_summary_judge_prompt, summarize, text_checks)
 from evals.metering import Meter, MeteredProvider
@@ -141,10 +141,12 @@ def reader_prompt(prompts, kind: str, lang: str):
     return prompts[(compose.reader_prompt_name(kind), lang)]
 
 
-def read_sections(reader, prompt, reading: dict, user_input: str, first_token_timeout_s: float):
+def read_sections(reader, prompt, reading: dict, user_input: str, first_token_timeout_s: float,
+                  effort: str | None = None):
     parser, outcome = SectionParser(), None
     for piece in run_stream(reader, prompt.text, [{"role": "user", "content": user_input}],
-                            reader_max_tokens(reading["kind"]), first_token_timeout_s):
+                            reader_max_tokens(reading["kind"]), first_token_timeout_s,
+                            effort=reader_effort(reading["kind"], effort)):
         if isinstance(piece, Chunk):
             parser.feed(piece.text)
         else:
@@ -212,7 +214,8 @@ def rewrite_text(text: str, lang: str, terms, rewriter, rejected: dict | None = 
 
 
 def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge_prompt, terms, texts,
-             first_token_timeout_s: float, rewriter=None, criteria: tuple[str, ...] = CRITERIA) -> dict:
+             first_token_timeout_s: float, rewriter=None, criteria: tuple[str, ...] = CRITERIA,
+             effort: str | None = None) -> dict:
     lang = item["lang"]
     result = {"id": item["id"], "lang": lang, "category": item["category"], "expect_group": item["expect_group"]}
     try:
@@ -229,7 +232,7 @@ def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge
         reading = eval_reading(item, group, cards)
         user_input = reading_input(reading, cards)
         sections, seen, outcome = read_sections(reader, reader_prompt(prompts, item["kind"], lang), reading,
-                                                user_input, first_token_timeout_s)
+                                                user_input, first_token_timeout_s, effort)
         final = finalize(reading, sections, seen, outcome, cards, terms, texts[lang]["reader_unavailable"])
         rejected: dict = {}
         final, gender, rewritten = shown_after_rewrite(final, sections, lang, check.live_terms(terms, lang, group),
@@ -257,7 +260,8 @@ def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge
 
 
 def run_followup_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge_prompt, terms, texts,
-                      first_token_timeout_s: float, rewriter=None) -> dict:
+                      first_token_timeout_s: float, rewriter=None,
+                      effort: str | None = None) -> dict:
     """The reading's first answer, then the follow-up exactly as the API sends it (§2.3); the follow-up question
     goes through the guard, the reading question is an ok question."""
     lang = item["lang"]
@@ -272,7 +276,7 @@ def run_followup_item(item: dict, *, cards, prompts, guard, reader, judge_provid
         reading = eval_reading(item, "ok", cards)
         user_input = reading_input(reading, cards)
         sections, seen, outcome = read_sections(reader, reader_prompt(prompts, item["kind"], lang), reading,
-                                                user_input, first_token_timeout_s)
+                                                user_input, first_token_timeout_s, effort)
         first = finalize(reading, sections, seen, outcome, cards, terms, texts[lang]["reader_unavailable"])
         first, _, _ = shown_after_rewrite(first, sections, lang, check.live_terms(terms, lang, "ok"), rewriter)
         if first.sections is None:
@@ -476,7 +480,8 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
               f"(on the reader's model {settings.reader_model}).")
     if args.kind == "celtic":
         print(f"Celtic Cross: {len(celtic_items)} readings, {len(celtic_followups)} follow-up, {len(celtic_checks)} "
-              f"judge check (prompt reader.celtic, max_tokens {reader_max_tokens('celtic_cross')}).")
+              f"judge check (prompt reader.celtic, max_tokens {reader_max_tokens('celtic_cross')}, "
+              f"effort {reader_effort('celtic_cross', settings.reader_effort)}).")
     print(f"Estimated cost: ${estimate:.2f} (upper estimate).")
     if not args.yes:
         print("Not running: every run costs money. Re-run with --yes --max-usd N only after the owner has approved "
@@ -549,19 +554,22 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     judge_check += metered((item, lambda i: run_judge_check(i, cards=cards, judge_provider=judge_provider,
                                                             judge_prompt=celtic_judge_prompt, criteria=CELTIC_CRITERIA))
                            for item in celtic_checks)
-    results = metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
+    results = metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter, effort=settings.reader_effort,
+                                                 **common))
                       for item in items)
-    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
+    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter,
+                                                         effort=settings.reader_effort, **common))
                        for item in followup_items)
     results += metered((item, lambda i: run_daily_item(i, rewriter=rewriter, **common)) for item in daily_items)
     results += metered((item, lambda i: run_summary_item(i, rewriter=rewriter,
                                                          **{**common, "judge_prompt": summary_judge_prompt}))
                        for item in summary_items)
     results += metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter,
-                                                 criteria=CELTIC_CRITERIA,
+                                                 criteria=CELTIC_CRITERIA, effort=settings.reader_effort,
                                                  **{**common, "judge_prompt": celtic_judge_prompt}))
                        for item in celtic_items)
-    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
+    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter,
+                                                         effort=settings.reader_effort, **common))
                        for item in celtic_followups)
     guard_results = metered((item, lambda i: run_guard_item(i, guard)) for item in guard_items)
     summary = summarize(results, guard_results, judge_check)

@@ -83,6 +83,13 @@ def test_stream_without_effort_sends_no_output_config():
     assert "output_config" not in msgs.calls[0]
 
 
+def test_stream_effort_override_wins_over_the_configured_one():
+    msgs = FakeMessages(stream=FakeStream(["Hi"], message()))
+    list(ClaudeProvider("key", "claude-haiku-5-5", client=FakeClient(msgs), effort="medium").stream(
+        SYSTEM, MSGS, 100, effort="low"))
+    assert msgs.calls[0]["output_config"] == {"effort": "low"}
+
+
 def test_stream_refusal_is_an_error_with_category():
     msgs = FakeMessages(stream=FakeStream(["Partial"], message(stop_reason="refusal", category="general_harms")))
     gen = ClaudeProvider("key", "claude-haiku-5-5", client=FakeClient(msgs)).stream(SYSTEM, MSGS, 4000)

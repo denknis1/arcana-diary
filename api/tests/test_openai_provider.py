@@ -102,6 +102,12 @@ def test_stream_yields_text_then_result_and_sends_the_conversation():
     assert call["input"] == MSGS and call["store"] is False and call["reasoning"] == {"effort": "medium"}
 
 
+def test_effort_override_wins_over_the_configured_one():
+    responses = FakeResponses(stream=FakeStream([ev("response.output_text.delta", "Hi"), end(response())]))
+    list(provider(responses, effort="medium").stream(SYSTEM, MSGS, 100, effort="low"))
+    assert responses.calls[0]["reasoning"] == {"effort": "low"}
+
+
 def test_no_effort_sends_no_reasoning():
     responses = FakeResponses(stream=FakeStream([ev("response.output_text.delta", "Hi"), end(response())]))
     list(provider(responses).stream(SYSTEM, MSGS, 100))

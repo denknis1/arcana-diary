@@ -14,7 +14,8 @@ __all__ = ["Provider", "FakeProvider", "FakeReply", "ProviderError", "ProviderRe
 class Provider(Protocol):
     model: str
 
-    def stream(self, system: str, messages: list[dict], max_tokens: int) -> Iterator[str | StreamResult]:
+    def stream(self, system: str, messages: list[dict], max_tokens: int,
+               effort: str | None = None) -> Iterator[str | StreamResult]:
         """Text chunks, then exactly one StreamResult as the last item."""
         ...
 
@@ -96,9 +97,10 @@ class FakeProvider:
         self.calls: list[dict] = []
         self._lock = threading.Lock()
 
-    def stream(self, system, messages, max_tokens):
+    def stream(self, system, messages, max_tokens, effort=None):
         with self._lock:
-            self.calls.append({"kind": "stream", "system": system, "messages": messages, "max_tokens": max_tokens})
+            self.calls.append({"kind": "stream", "system": system, "messages": messages, "max_tokens": max_tokens,
+                               "effort": effort})
             reply = self.replies.pop(0) if self.replies else FakeReply()
         chunks = reply.chunks if reply.chunks is not None else split_chunks(_canned_for(messages))
         if reply.first_delay:

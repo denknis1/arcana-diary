@@ -37,6 +37,13 @@ CELTIC_MAX_TOKENS = 8000
 _END = object()
 
 
+CELTIC_EFFORT = "low"  # decision 76: the cross thinks less, so its first token fits the 15 s timeout
+
+
+def reader_effort(kind: str, default: str | None) -> str | None:
+    return CELTIC_EFFORT if kind == "celtic_cross" else default
+
+
 def reader_max_tokens(kind: str) -> int:
     return CELTIC_MAX_TOKENS if kind == "celtic_cross" else READER_MAX_TOKENS
 
@@ -398,7 +405,9 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
         excerpts = ctx.cards.excerpts(reading["cards"], lang, reading["topic"])
         messages = compose.reader_messages(reading, excerpts, verdict_label(ctx, reading), history,
                                            compose.card_votes(reading, ctx.cards))
-        for item in run_stream(ctx.reader, prompt.text, messages, max_tokens, ctx.settings.first_token_timeout_s):
+        effort = reader_effort(kind, ctx.settings.reader_effort)
+        for item in run_stream(ctx.reader, prompt.text, messages, max_tokens, ctx.settings.first_token_timeout_s,
+                               effort=effort):
             if isinstance(item, Chunk):
                 for event in parser.feed(item.text):
                     if "crisis" not in parser.seen:  # the safety net: nothing after [[crisis]] is shown

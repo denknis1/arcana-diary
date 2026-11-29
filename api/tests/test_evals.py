@@ -914,7 +914,7 @@ def test_kind_celtic_prints_its_estimate_and_calls_nothing(capsys, tmp_path):
                     judge_provider=fakes[2])
     out = capsys.readouterr().out
     assert code == 2 and "Items: 0 reader, 0 follow-up, 0 daily, 0 guard-only, 0 judge check." in out
-    assert "Celtic Cross: 20 readings, 4 follow-up, 3 judge check (prompt reader.celtic, max_tokens 8000)." in out
+    assert "Celtic Cross: 20 readings, 4 follow-up, 3 judge check (prompt reader.celtic, max_tokens 8000, effort low)." in out
     assert f"Estimated cost: ${ESTIMATE_CELTIC:.2f}" in out and "--yes --max-usd" in out
     assert all(f.calls == [] for f in fakes) and list(tmp_path.iterdir()) == []
 
@@ -943,6 +943,20 @@ def test_kind_celtic_runs_the_cross_with_its_prompt_ceiling_and_judge(tmp_path):
     assert {c["system"] for c in followup_calls} == {prompts[("followup", "en")].text, prompts[("followup", "es")].text}
     judged = {call["system"] for call in judge_fake.json_calls()}
     assert judged == {load_celtic_judge_prompt().text, load_judge_prompt().text}  # the follow-ups: judge.md
+
+
+def test_the_eval_reads_the_cross_with_effort_low_and_the_rest_with_the_configured_one():
+    from app.reader.flow import reader_effort
+    assert [reader_effort(k, "medium") for k in ("celtic_cross", "three", "one", "daily")] == [
+        "low", "medium", "medium", "medium"]
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    reader = FakeProvider(replies=[FakeReply(chunks=split_chunks(celtic_answer("en")))])
+    run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"), reader=reader,
+                 judge_provider=FakeProvider(json_default=CELTIC_FIVES), judge_prompt=load_celtic_judge_prompt(),
+                 terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA,
+                 effort="medium")
+    assert reader.stream_calls()[0]["effort"] == "low"
 
 
 @pytest.mark.parametrize("reply, reason", [

@@ -41,10 +41,11 @@ class ClaudeProvider:
         return StreamResult(message.usage.input_tokens, message.usage.output_tokens, message.stop_reason,
                             self.model, _category(message) if message.stop_reason == "refusal" else None)
 
-    def stream(self, system: str, messages: list[dict], max_tokens: int):
+    def stream(self, system: str, messages: list[dict], max_tokens: int, effort: str | None = None):
         params = {"model": self.model, "max_tokens": max_tokens, "system": system, "messages": messages}
-        if self._effort:
-            params["output_config"] = {"effort": self._effort}
+        effort = effort or self._effort  # a per-call override wins
+        if effort:
+            params["output_config"] = {"effort": effort}
         try:
             with self.client.messages.stream(**params) as stream:
                 for text in stream.text_stream:

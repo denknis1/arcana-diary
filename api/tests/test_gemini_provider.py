@@ -70,6 +70,12 @@ def test_effort_maps_to_thinking_level(effort, level):
     assert models.calls[0]["config"].thinking_config.thinking_level == level
 
 
+def test_effort_override_wins_over_the_configured_one():
+    models = FakeModels(chunks=[chunk(finish="STOP", usage=USAGE)])
+    list(provider(models, effort="medium").stream(SYSTEM, MSGS, 100, effort="low"))
+    assert models.calls[0]["config"].thinking_config.thinking_level == types.ThinkingLevel.LOW
+
+
 def test_no_effort_sends_no_thinking_config():
     models = FakeModels(chunks=[chunk(finish="STOP", usage=USAGE)])
     list(provider(models).stream(SYSTEM, MSGS, 100))

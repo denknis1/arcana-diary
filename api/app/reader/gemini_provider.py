@@ -96,12 +96,12 @@ class GeminiProvider:
         if result.stop_reason is None:
             raise ProviderError(f"finish reason {finish or 'missing'}: the answer may be cut", result)
 
-    def stream(self, system: str, messages: list[dict], max_tokens: int):
+    def stream(self, system: str, messages: list[dict], max_tokens: int, effort: str | None = None):
         usage = finish = blocked = None
         try:
             for chunk in self.client.models.generate_content_stream(
                     model=self.model, contents=_contents(messages),
-                    config=self._config(system, max_tokens, self._effort)):
+                    config=self._config(system, max_tokens, effort or self._effort)):
                 blocked = _blocked(chunk) or blocked
                 finish = _finish(chunk) or finish
                 if getattr(chunk, "usage_metadata", None) is not None:

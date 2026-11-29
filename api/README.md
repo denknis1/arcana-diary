@@ -43,7 +43,7 @@ READER_PROVIDER=fake DATABASE_URL=postgresql://postgres:dev@127.0.0.1:55432/post
 | `GOOGLE_AI_API_KEY` | пусто | ключ Google AI (Gemini); обязателен при `READER_PROVIDER=gemini` |
 | `READER_PROVIDER` | `claude` | `claude`, `openai`, `gemini` или `fake`; `READER_MODEL` должна быть моделью этого поставщика |
 | `READER_MODEL` | `claude-haiku-5-5` | модель чтеца, уточнений и карты дня |
-| `READER_EFFORT` | `medium` | `output_config.effort` чтеца (`low` … `max`); сравнить уровни на тестовом наборе |
+| `READER_EFFORT` | `medium` | `output_config.effort` чтеца (`low` … `max`); сравнить уровни на тестовом наборе; крест (`celtic_cross`) всегда читает с `low` (решение 76, `flow.CELTIC_EFFORT`) |
 | `GUARD_MODEL` | `claude-haiku-5-5` | модель проверки вопроса (effort `low`) |
 | `JUDGE_MODEL` | `claude-sonnet-5-5` | модель-судья, только для `api/evals` |
 | `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` | пусто | ключи Cloudflare Turnstile; без секрета запрос после порога получает `403` |

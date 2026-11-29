@@ -102,13 +102,14 @@ class MeteredProvider:
         self.purpose = purpose
         self.model = inner.model
 
-    def stream(self, system: str, messages: list[dict], max_tokens: int):
+    def stream(self, system: str, messages: list[dict], max_tokens: int, effort: str | None = None):
         self.meter.check()
         purpose = self.purpose or purpose_of(messages)
         item = self.meter.item
         started, first, result, error = time.monotonic(), None, None, ABANDONED
         try:
-            for piece in self.inner.stream(system, messages, max_tokens):
+            for piece in self.inner.stream(system, messages, max_tokens,
+                                           **({"effort": effort} if effort is not None else {})):
                 if isinstance(piece, StreamResult):
                     result = piece
                 elif first is None:
