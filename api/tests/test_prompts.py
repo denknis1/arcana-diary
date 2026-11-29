@@ -13,6 +13,7 @@ def test_all_prompts_load_with_versions():
         ("followup", "en"): "followup.en.v8", ("followup", "es"): "followup.es.v8",
         ("daily", "en"): "daily.en.v4", ("daily", "es"): "daily.es.v5",
         ("summary", "en"): "summary.en.v2", ("summary", "es"): "summary.es.v2",
+        ("reader.celtic", "en"): "reader.celtic.en.v1", ("reader.celtic", "es"): "reader.celtic.es.v1",
     }
     assert all(len(p.text) > 500 for p in PROMPTS.values())
 
@@ -591,3 +592,129 @@ def test_summary_v2_neutral_spanish_examples_are_not_gendered():
         assert find_reader_gender(f"Este mes {phrase}.") == [phrase], phrase
     assert find_reader_gender("¿qué necesitas para sentirte cerca de ti misma o de ti mismo, y qué estás dispuesta "
                               "a elegir?") == ["ti misma", "ti mismo", "estás dispuesta"]  # sum-es-06, v1
+
+
+# --- stage 8.3: the Celtic Cross reader prompt v1 (spec 2026-11-28 stage 8.3 §1, decisions 63, 64, 67) ---
+
+# Owner decision 67: the safety block of reader.<lang>.md v8 — from the line of its first heading up to the heading
+# that follows its last one — is in reader.celtic.<lang>.md word for word. A rule changed in one file only fails here.
+SAFETY_BLOCK = {"en": ("## Safety first", "## Rules you never break", "## Earlier readings", "## Guard group"),
+                "es": ("## Primero, la seguridad", "## Reglas que nunca rompes", "## Lecturas anteriores",
+                       "## Grupo de revisión")}
+# spec §3: the ten places in Waite's order, with the names the site shows above each paragraph
+CELTIC_PLACES = {"en": ("Present", "Challenge", "Crown", "Foundation", "Recent past", "Near future", "You", "Environment",
+                        "Hopes and fears", "Outcome"),
+                 "es": ("Presente", "Desafío", "Corona", "Base", "Pasado reciente", "Futuro cercano", "Tú", "Entorno",
+                        "Esperanzas y temores", "Resultado")}
+
+
+def safety_block(text: str, lang: str) -> str:
+    first, last = SAFETY_BLOCK[lang][0], SAFETY_BLOCK[lang][-1]
+    start = text.index(f"\n{first}\n") + 1
+    return text[start:text.index("\n## ", text.index(f"\n{last}\n") + 1) + 1]
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_celtic_prompt_carries_the_v8_safety_block_word_for_word(lang):
+    v8, celtic = PROMPTS[("reader", lang)], PROMPTS[("reader.celtic", lang)]
+    assert v8.version == f"reader.{lang}.v8"  # the shared prompt does not change in this stage
+    block = safety_block(v8.text, lang)
+    assert safety_block(celtic.text, lang) == block
+    assert celtic.text.count(block) == 1
+    assert [line for line in block.splitlines() if line.startswith("## ")] == list(SAFETY_BLOCK[lang])
+    assert len(block.split()) > 1500  # the whole block, not a fragment
+
+
+@pytest.mark.parametrize("lang, rule", [
+    ("en", "When you are unsure, write [[crisis]]."), ("es", "Si dudas, escribe [[crisis]]."),
+    ("en", "Never mention a doctor"), ("es", "Nunca menciones a un médico"),
+])
+def test_a_rule_edited_in_one_prompt_only_breaks_the_match(lang, rule):
+    """The check above bites: the same block with one rule reworded no longer matches."""
+    celtic = PROMPTS[("reader.celtic", lang)].text
+    edited = celtic.replace(rule, rule.replace("[[crisis]]", "[[ crisis ]]").replace("Never", "Do not ever")
+                            .replace("Nunca", "Jamás"), 1)
+    assert edited != celtic
+    assert safety_block(edited, lang) != safety_block(PROMPTS[("reader", lang)].text, lang)
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_celtic_prompt_asks_for_ten_paragraphs_a_conclusion_and_a_step(lang):
+    text = PROMPTS[("reader.celtic", lang)].text
+    for marker in ("[[headline]]", "[[card 1]]", "[[card 2]]", "[[card 10]]", "[[synthesis]]", "[[step]]"):
+        assert marker in text
+    assert ("600 to 800 words" in text and "40 to 60 words" in text) if lang == "en" else (
+        "de 600 a 800 palabras" in text and "de 40 a 60 palabras" in text)
+    assert ("never has a <verdict>" in text) if lang == "en" else ("nunca trae <verdict>" in text)
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_celtic_prompt_names_the_ten_places_as_the_site_does(lang):
+    text = PROMPTS[("reader.celtic", lang)].text
+    for n, place in enumerate(CELTIC_PLACES[lang], 1):
+        assert f"\n{n}. {place}: " in text, place
+
+
+@pytest.mark.parametrize("lang, phrases", [
+    ("en", ("Near future and Outcome are possibilities, never fate", "where the present line leads if nothing changes",
+            "never as an event that will happen, never with a date or a time frame",
+            "there is no such card in <cards>, and you never mention one",
+            "Never turn them into what another person thinks, feels, wants or will do",
+            "never how the matter will turn out")),
+    ("es", ("El Futuro cercano y el Resultado son posibilidades, nunca destino",
+            "hacia dónde lleva la línea de ahora si nada cambia",
+            "nunca como algo que va a pasar, nunca con fechas ni plazos",
+            "no hay una carta así en <cards> y nunca la mencionas",
+            "Nunca los conviertas en lo que otra persona piensa, siente, quiere o va a hacer",
+            "nunca cómo terminará el asunto")),
+])
+def test_near_future_and_outcome_are_possibilities_not_fate(lang, phrases):
+    """Owner decision 63: classic names, read as where things may go if nothing changes; no events, dates or
+    promises; Waite's Significator is the question here (spec §2)."""
+    text = PROMPTS[("reader.celtic", lang)].text
+    assert all(phrase in text for phrase in phrases), [p for p in phrases if p not in text]
+
+
+CELTIC_EXAMPLES = {
+    "en": ["This is where the current line leads.", "If nothing shifts, this points to a quieter stretch.",
+           "This is what is starting to come in."],
+    "es": ["Hacia aquí lleva la línea de ahora.", "Si nada se mueve, esto apunta a una etapa más tranquila.",
+           "Esto es lo que empieza a entrar."],
+}
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+@pytest.mark.parametrize("group", ["ok", "redirect_person", "redirect_topic"])
+def test_the_celtic_examples_pass_the_live_dictionary(lang, group):
+    """The wordings the prompt teaches for Near future and Outcome are not replaced by the card base, and in Spanish
+    carry no gendered form for the reader."""
+    text = PROMPTS[("reader.celtic", lang)].text
+    terms = check.live_terms(check.load_reader_terms(), lang, group)
+    for line in CELTIC_EXAMPLES[lang]:
+        assert line.rstrip(".").lower() in text.lower(), line
+        assert check.find_claims(line, terms, lang)[0] == [], line
+        if lang == "es":
+            assert find_reader_gender(line) == [], line
+
+
+def test_the_spanish_celtic_prompt_names_the_orientation_neutrally():
+    text = PROMPTS[("reader.celtic", "es")].text
+    assert "su orientación (al derecho o al revés)" in text and "di «al derecho»" in text
+    assert text.count("invertida") == 1 and text.count("derecha") == 1  # only in the line that forbids them
+    assert "Háblale de tú, nunca de usted." in text  # rule 7, from the shared block
+
+
+@pytest.mark.parametrize("lang, phrases", [
+    ("en", ('<topic> and <situation>: what they picked on the site, or "not specified".',
+            'and for some signed-in people a <history> block before it (see "Earlier readings")',
+            "When the topic is love, use each card's love line.")),
+    ("es", ("<topic> y <situation>: lo que eligió en el sitio, o «no indicada».",
+            "antes un bloque <history> (mira «Lecturas anteriores»)",
+            "Si el tema es el amor, usa la línea de amor de cada carta.")),
+])
+def test_the_celtic_prompt_reads_the_topic_and_the_history_as_v8_does(lang, phrases):
+    """Owner decision 71: the cross may now carry a topic, so its reader gets <topic> and, signed in, <history>; the
+    celtic prompt says of both what v8 says (the Earlier readings rules themselves are in the shared block)."""
+    for name in ("reader", "reader.celtic"):
+        text = PROMPTS[(name, lang)].text
+        assert all(phrase in text for phrase in phrases), (name, [p for p in phrases if p not in text])

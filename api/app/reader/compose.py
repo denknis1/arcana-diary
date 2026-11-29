@@ -51,6 +51,7 @@ SUIT_LABELS = {
     "es": {"major": "arcanos mayores", "cups": "Copas", "pentacles": "Oros", "swords": "Espadas", "wands": "Bastos"},
 }
 CHECKED_SOURCES = ("terms", "model")  # a question the check really classified (as repo.topic_history)
+READER_CELTIC = "reader.celtic"  # stage 8.3, owner decision 67: the Celtic Cross's own prompt, reader.celtic.<lang>.md
 
 
 @dataclass(frozen=True)
@@ -72,10 +73,16 @@ def load_prompt(name: str, lang: str | None = None, root: Path = PROMPTS_DIR) ->
 
 def load_prompts(root: Path = PROMPTS_DIR) -> dict[tuple[str, str | None], Prompt]:
     prompts = {("guard", None): load_prompt("guard", None, root)}
-    for name in ("reader", "followup", "daily", "summary"):
+    for name in ("reader", READER_CELTIC, "followup", "daily", "summary"):
         for lang in LANGS:
             prompts[(name, lang)] = load_prompt(name, lang, root)
     return prompts
+
+
+def reader_prompt_name(kind: str) -> str:
+    """Stage 8.3, owner decision 67: the Celtic Cross is read with reader.celtic.<lang>.md; every other kind with
+    reader.<lang>.md (v8, unchanged)."""
+    return READER_CELTIC if kind == "celtic_cross" else "reader"
 
 
 def _escape(text: str) -> str:

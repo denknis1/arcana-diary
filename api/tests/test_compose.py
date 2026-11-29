@@ -285,3 +285,10 @@ def test_summary_messages_skip_an_unknown_card_or_topic(caplog):
     assert content.count("<reading ") == 1 and '<readings count="1">' in content and '<daily count="1">' in content
     assert "no-such" not in content
     assert "no-such-card" in caplog.text and "Q-private" not in caplog.text
+
+
+# --- stage 8.3: the Celtic Cross is read with its own prompt (owner decision 67) ---
+
+def test_the_celtic_cross_is_read_with_its_own_prompt():
+    assert compose.reader_prompt_name("celtic_cross") == "reader.celtic"
+    assert {compose.reader_prompt_name(k) for k in ("one", "three", "yes_no", "card_page")} == {"reader"}
