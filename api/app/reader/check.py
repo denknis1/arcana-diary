@@ -119,14 +119,26 @@ def verdict_in(text: str, lang: str) -> bool:
 # «No es un sí ni un no» (it denies both answers) are not flagged.
 CROSS_VERDICT_RULES = {
     "en": [r"^\W*(yes|no)\W*$", r"^\W*(yes|no)\s*[,.!:;—–]",
-           r"\b(lean|leans|leaning|point|points|pointing|tip|tips|tipping|say|says)\s+(toward|towards|to)?\s*(a\s+)?"
-           r"(yes|no)\b(?!\s+(one|longer|more|other|single|clear|particular))",
-           r"\bthe answer is (a )?(yes|no)\b", r"\bit'?s a (yes|no)\b"],
-    "es": [r"^\W*(sí|no)\W*$", r"^\W*(sí|no)\s*[,.!:;—–]",
-           r"\b(se inclinan?|inclinan|apuntan?|dicen?|tienden?)\s+(hacia|por|a|que)?\s*(el\s+|un\s+)?(sí|no)\b"
+           r"\b(lean|leans|leaning|point|points|pointing|tip|tips|tipping)\s+(toward|towards|to)?\s*(a\s+)?"
+           r"(yes|no)\b(?!\s+(one|longer|more|other|single|clear|particular|easy|reason|rush|way|need|doubt))",
+           # "say yes." is a verdict, "say no to the old pattern" is advice
+           r"\bsays?\s+(a\s+)?(yes|no)\b(?=\s*([,.!:;—–]|$|with\b|but\b))",
+           r"\bthe answer is (a )?(yes|no)\b", r"\bit'?s a (yes|no)\b",
+           # probable and emphatic answers: "Probably yes", "Definitely no", "A clear yes", "Probably not"
+           r"\b(probably|most likely|likely|clearly|definitely|surely|certainly|absolutely)\s+(yes|no)\b"
+           r"(?!\s+(one|longer|more|other|single|reason|rush|way|need|doubt|easy))",
+           r"\b(probably|most likely|likely)\s+not\b(?!\s+(yet|now|today|this|before|until|so|a|the)\b)",
+           r"\ba\s+(clear|firm|definite|definitive|solid|strong|resounding|simple|flat|hard)\s+(yes|no)\b"],
+    "es": [r"^\W*(sí|no)\W*$", r"^\W*(sí|no)\s*[,.!:;—–]", r"^\W*si\W*$", r"^\W*si\s*[,.!:;—–]",
+           r"^\W*si\s+adelante\b",
+           r"\b(se inclinan?|inclinan|apuntan?|dicen?|tienden?)\s+(hacia|por|a|al|que)?\s*(el\s+|un\s+)?(sí|no)\b"
            r"(?=\s*([,.!:;—–]|$|con\b|pero\b))",
            r"\binclinación\s+(hacia|por)\s+(el|un)\s+(sí|no)\b", r"\bla respuesta es (sí|no)\b",
-           r"(?<!\bno )\bes un (sí|no)\b", r"\bhacia (el|un) (sí|no)\b"],
+           r"(?<!\bno )\b(es|parece|sería)\s+un\s+(sí|no)\b", r"\bhacia (el|un) (sí|no)\b",
+           r"\b(probablemente|seguramente|claramente|definitivamente|rotundamente|más bien)\s+(sí|no)\b"
+           r"(?=\s*([,.!:;—–]|$|con\b|pero\b))",
+           r"\bun\s+(sí|no)\s+(rotundo|claro|firme|definitivo|contundente|seguro|total|categórico)\b",
+           r"\b(un|el)\s+(rotundo|claro|firme|definitivo|contundente)\s+(sí|no)\b"],
 }
 CROSS_VERDICT_PATTERNS = {lang: [(rule, re.compile(rule, re.IGNORECASE)) for rule in rules]
                           for lang, rules in CROSS_VERDICT_RULES.items()}
