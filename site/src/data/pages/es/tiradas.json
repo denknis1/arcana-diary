@@ -1,0 +1,168 @@
+{
+ "schema": 1,
+ "page_id": "tiradas",
+ "lang": "es",
+ "url": "/es/tiradas",
+ "status": "draft",
+ "title": "Tipos de tiradas de tarot: de una carta a la cruz celta",
+ "description": "Seis tiradas de tarot explicadas: cuántas cartas lleva cada una, para qué pregunta sirve y cómo hacerla con tu propia baraja, hasta la cruz celta de diez.",
+ "h1": "Tiradas de tarot: ¿cuál va con tu pregunta?",
+ "lead": "Seis maneras de acomodar las cartas. De cada una te contamos cuántas cartas usa, qué pregunta le queda y cómo hacerla con una baraja propia.",
+ "capsule": "Una tirada de tarot es un acomodo fijo de lugares, y cada lugar tiene su propio sentido. En Arcana Diary hay seis: una carta; tres cartas, para pasado, presente y hacia dónde va; sí o no, con una o tres cartas; la tirada de amor, de tres; la carta del día, una diaria, y la cruz celta, de diez.",
+ "blocks": [
+  {
+   "id": "como-elegir",
+   "heading": "¿Cómo elegir la tirada que te conviene?",
+   "paragraphs": [
+    "Empieza por la pregunta y no por el número de cartas. Para mirar rápido un solo asunto, basta una carta. Una situación con historia se cuenta bien en tres. Una decisión que un sí o un no resolvería pide una inclinación. El amor tiene su propia tirada, y un día sin pregunta, su carta del día. Si el asunto tiene muchas caras, como una mudanza que también toca tu trabajo, los diez lugares de la cruz celta le dan espacio a cada una.",
+    "Luego piensa en el tiempo que tienes. Una carta se lee en un minuto y tres en unos cuantos; la cruz celta pide sentarte sin prisa, porque lo valioso es ver cómo se responden diez lugares entre sí.",
+    "Si el tarot es nuevo para ti, empieza con una carta, para una pregunta o cada mañana, y pasa a tres cuando ya reconozcas los dibujos. Con cualquier tirada, decide qué significa cada lugar antes de revolver la baraja, no después de ver lo que salió."
+   ]
+  },
+  {
+   "id": "una-carta",
+   "heading": "¿Para qué sirve sacar una sola carta?",
+   "paragraphs": [
+    "Una carta contesta una pregunta acotada: en qué fijarte hoy, cómo empezar una plática difícil, qué te toca cuidar esta semana. Como no hay lugares que seguir, toda la lectura descansa en un dibujo, y por eso es la entrada más amable si apenas empiezas.",
+    "Con tu baraja, piensa en tu pregunta mientras revuelves. Cualquier forma sirve: de una mano a otra, intercalando dos mitades o en círculos, boca abajo sobre la mesa. Si quieres que también salgan cartas de cabeza, pon media baraja de cabeza antes de mezclar. Detente cuando te parezca bien y destapa la carta de arriba.",
+    "En línea, el sitio revuelve las 78 cartas por ti y el lector relaciona la que salió con tu pregunta en pocas frases sencillas. Si ya traes la duda en la cabeza, es el camino más corto."
+   ]
+  },
+  {
+   "id": "tres-cartas",
+   "heading": "¿Qué cuenta una tirada de tres cartas?",
+   "paragraphs": [
+    "Tres cartas en fila convierten una pregunta en una historia corta. Aquí los lugares son el pasado, lo que te trajo hasta este punto; el presente, lo que se mueve ahora, y hacia dónde va, el rumbo que toman las cosas si no cambias nada. Ese último lugar es una posibilidad que todavía puedes mover, nunca un final fijo.",
+    "La fila de tres tiene muchas versiones. Hay quien usa situación, obstáculo y consejo, o les pone otros nombres a los tres lugares. Escoge un juego de nombres, anótalo y respétalo durante toda la lectura: si lo cambias a medio camino, las cartas dejan de contestar lo mismo.",
+    "Con tu baraja, revuelve, pon tres cartas de izquierda a derecha y léelas primero como una sola frase y luego una por una. En el sitio es la lectura principal: escribe tu pregunta, o déjala en blanco, y saca tus tres."
+   ]
+  },
+  {
+   "id": "si-o-no",
+   "heading": "¿Cuándo sirve la tirada de sí o no?",
+   "paragraphs": [
+    "Hay preguntas que se reducen a una elección tuya: aceptar o esperar, quedarte o irte. La tirada de sí o no usa una carta o tres y te da una inclinación, un empujón para tu decisión, no un pronóstico de lo que ocurra.",
+    "La inclinación no la decide el lector: sale de una regla fija. Cada carta al derecho tiene en nuestra base una sola inclinación, sí, no o todavía no está claro, y cualquier carta al revés cuenta como todavía no está claro. Si sacas tres, solo cuentan las de sí y de no: gana el lado con más, y un empate se queda en todavía no está claro. La inteligencia artificial solo explica el resultado.",
+    "Con tu baraja, pregunta por una decisión que dependa de ti, saca una o tres cartas y busca cada una en su página del sitio, donde dice hacia dónde se inclina. Si prefieres que la cuenta y la explicación las haga el sitio, pregunta en línea."
+   ]
+  },
+  {
+   "id": "amor",
+   "heading": "¿Qué mira la tirada de amor?",
+   "paragraphs": [
+    "La tirada de amor pone tres cartas en los lugares de la lectura principal, pero lee cada una por su línea de amor: lo que la carta dice de la cercanía, la confianza y el cariño. Arriba del espacio para tu pregunta puedes marcar tu situación, sin pareja, en pareja, después de una ruptura o es complicado, o dejarla sin marcar.",
+    "Rinde más con preguntas sobre ti: qué quieres, qué te cuesta decir, qué necesitas. No lee lo que pasa por la mente de otra persona; si preguntas qué siente alguien más, las cartas te regresan a tu lado del vínculo.",
+    "Con tu baraja, saca tres cartas y lee cada una con la sección de amor de su página. En línea, el lector hace ese trabajo por ti y ajusta el paso final a la situación que marcaste."
+   ]
+  },
+  {
+   "id": "carta-del-dia",
+   "heading": "¿Qué es la carta del día?",
+   "paragraphs": [
+    "La carta del día no lleva pregunta: es una carta que tomas como tema para las horas que siguen. Aquí te toca una cada día, según tu hora local: la misma cada vez que la abras, y otra después de la medianoche. Es gratis y no cuenta entre tus lecturas diarias.",
+    "Con tu baraja, sácala temprano, quédate con una palabra de su significado y en la noche busca dónde apareció esa palabra. En línea, cada carta que volteas queda además en un calendario dentro de tu diario."
+   ]
+  },
+  {
+   "id": "cruz-celta",
+   "heading": "¿Qué es la cruz celta?",
+   "paragraphs": [
+    "La cruz celta es la tirada larga clásica. A. E. Waite la explicó en The Pictorial Key to the Tarot (1911): seis cartas forman una cruz y otras cuatro se colocan en línea a un lado, de abajo hacia arriba (pp. 299–303). Cada lugar mira la pregunta desde su ángulo, de lo que la atraviesa a tus esperanzas y temores.",
+    "Sirve para una sola pregunta con muchas caras, cuando tienes tiempo para leer con calma. El Resultado se lee como hacia dónde lleva la línea de ahora si nada cambia: una posibilidad que todavía puedes mover, no un veredicto. En línea, la cruz es gratis, cuenta como una de tus lecturas del día y admite un tema, si quieres elegirlo."
+   ]
+  }
+ ],
+ "faq": [
+  {
+   "q": "¿Cuál es la mejor tirada de tarot para principiantes?",
+   "a": "Una carta. Te enseña a poner un dibujo frente a una pregunta sin tener que cuidar varios lugares. Después pasa a tres, y guarda la cruz celta para una pregunta que de verdad necesite diez."
+  },
+  {
+   "q": "¿Cuántas cartas debe tener una tirada?",
+   "a": "Las que pida la pregunta. Una carta da un foco, tres una historia corta y diez un mapa completo. Más cartas no vuelven más confiable la lectura: solo agregan caras que hay que leer juntas."
+  },
+  {
+   "q": "¿Puedo hacer estas tiradas con mi propia baraja?",
+   "a": "Sí. Cada parte de esta página explica cómo hacer la tirada con una baraja de papel. Los significados del sitio están escritos para la Rider–Waite–Smith de 1909 que ves en pantalla, así que encajan mejor si tu baraja sigue sus dibujos."
+  },
+  {
+   "q": "¿Las tiradas son gratis?",
+   "a": "Sí. Una carta, tres cartas, sí o no, amor y la cruz celta cuentan cada una como una lectura: {guest_limit} al día sin cuenta y {user_limit} con sesión iniciada. La carta del día va aparte y también es gratis, todos los días."
+  },
+  {
+   "q": "¿Cuál es la tirada de tarot más efectiva?",
+   "a": "Ninguna funciona mejor por sí sola. Sirve la que corresponde a tu pregunta: una carta para algo puntual, tres para una historia, sí o no para una decisión y diez para un asunto con muchos lados. Desconfía de cualquier tirada que te prometa aciertos."
+  },
+  {
+   "q": "¿Hay un PDF con las tiradas de tarot?",
+   "a": "No tenemos un PDF para descargar. Esta página reúne las seis tiradas con sus lugares; si quieres tenerlas a la mano, anota en una hoja los nombres de cada lugar antes de tu próxima lectura."
+  }
+ ],
+ "intents": [
+  {
+   "q": "tiradas de tarot",
+   "source": "[Ahrefs] 300",
+   "answered_in": "capsule"
+  },
+  {
+   "q": "tipos de tiradas de tarot",
+   "source": "[Ahrefs] 200",
+   "answered_in": "capsule"
+  },
+  {
+   "q": "tiradas de tarot explicadas",
+   "source": "[Ahrefs] 100",
+   "answered_in": "como-elegir"
+  },
+  {
+   "q": "tiradas del tarot",
+   "source": "[Ahrefs] 100",
+   "answered_in": "capsule"
+  },
+  {
+   "q": "tiradas de tarot pdf",
+   "source": "[Ahrefs] 50",
+   "answered_in": "faq:5"
+  },
+  {
+   "q": "tiradas de tarot para principiantes",
+   "source": "[Ahrefs] 20",
+   "answered_in": "faq:0"
+  },
+  {
+   "q": "¿cuál es la tirada de tarot más efectiva?",
+   "source": "[PAA] cruz celta tarot",
+   "answered_in": "faq:4"
+  },
+  {
+   "q": "cómo elegir una tirada para mi pregunta",
+   "source": "[task map] spreads: У2 как выбрать схему под вопрос",
+   "answered_in": "como-elegir"
+  },
+  {
+   "q": "cuántas cartas lleva una tirada de tarot",
+   "source": "[page map] ES-097: сколько карт",
+   "answered_in": "faq:1"
+  },
+  {
+   "q": "cómo hacer una tirada con mi propia baraja",
+   "source": "[page map] ES-097: как делать",
+   "answered_in": "faq:2"
+  },
+  {
+   "q": "hacer la tirada en línea en lugar de con mi baraja",
+   "source": "[task map] spreads: У1 расклад онлайн вместо схемы",
+   "answered_in": "faq:3"
+  },
+  {
+   "q": "tirada de 3 cartas: pasado, presente y hacia dónde va",
+   "source": "[page map] ES-097: 3 cartas",
+   "answered_in": "tres-cartas"
+  },
+  {
+   "q": "qué es la cruz celta",
+   "source": "[page map] ES-097: cruz celta",
+   "answered_in": "cruz-celta"
+  }
+ ]
+}

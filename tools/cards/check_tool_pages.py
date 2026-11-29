@@ -41,6 +41,8 @@ PLAN = {
         "como-funcionan-las-lecturas": ("/es/como-funcionan-las-lecturas", 800, 1500, None),
         "contacto": ("/es/contacto", 80, 400, None), "privacidad": ("/es/privacidad", 1200, 3000, None),
         "terminos": ("/es/terminos", 1000, 2500, None),
+        # etapa 8.3: el panorama de tiradas (con cápsula) y la cruz celta (página-herramienta)
+        "tiradas": ("/es/tiradas", 1000, 1300, True), "cruz-celta": ("/es/tiradas/cruz-celta", 1300, 1600, False),
     },
 }
 FIELDS = {"schema", "page_id", "lang", "url", "status", "title", "description", "h1", "lead", "capsule", "blocks",

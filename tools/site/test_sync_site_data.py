@@ -81,7 +81,7 @@ def test_operator_facts_leave_out_empty_values_and_half_filled_dates(tmp_path, m
 
 def test_text_pages_are_copied_for_both_languages():
     files = text_pages()
-    assert len(files) == 27  # stage 8.3: + spreads, celtic-cross (EN)
+    assert len(files) == 29  # stage 8.3: + spreads, celtic-cross, tiradas, cruz-celta
     home = json.loads(files[SITE / "src/data/pages/en/home.json"])
     assert home["url"] == "/" and home["h1"] == "Free tarot reading: ask the cards"
     three = json.loads(files[SITE / "src/data/pages/es/tres-cartas.json"])
