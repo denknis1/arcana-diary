@@ -472,6 +472,14 @@ ORDER BY tool, lang;
 плохих итога (`summary_judge_check.jsonl`). Оценка — около $0.30 (`.venv/bin/python -m evals.run --kind summary`);
 обычный прогон их не включает. Платный прогон — так же только после «да» владельца с суммой и потолком.
 
+Кельтский крест (этап 8.3) — отдельно: `--kind celtic` гоняет только `celtic.jsonl` (по 8 синтетических раскладов и 2
+уточнения на язык: любовь, работа, много перевёрнутых, `redirect_person`, `redirect_topic`, тяжёлая карта в «Outcome»,
+без вопроса) с промптом `reader.celtic` и `max_tokens` 8000, как API; судья — `judge_celtic.md` (критерии судьи раскладов
+плюс `positions` и `open_future`), уточнения судит `judge.md`; 2 заведомо плохих ответа — `celtic_judge_check.jsonl`.
+Прогон не проходит и при одном ответе, который сайт не показал бы целиком (раздел из базы карт, длина вне 500–800 слов,
+попадание словаря, род в ES — `celtic_not_usable`). Оценка — около $0.53 (`.venv/bin/python -m evals.run --kind
+celtic`); платный прогон — только после «да» владельца с суммой и потолком.
+
 ## Сравнение чтецов (Claude / ChatGPT / Gemini)
 
 Спецификация: `docs/superpowers/specs/2026-11-19-reader-model-comparison-design.md`. Каждый платный шаг — только после
