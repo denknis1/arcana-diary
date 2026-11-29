@@ -207,3 +207,49 @@ def test_the_celtic_fallback_names_each_place():
     titles = [final.sections[f"card{i}"].split(":", 1)[0] for i in range(1, 11)]
     assert titles == ["Present", "Challenge", "Crown", "Foundation", "Recent past", "Near future", "You",
                       "Environment", "Hopes and fears", "Outcome"]
+
+
+# --- stage 8.3 decision 73: a cross never shows a yes/no or a lean in its headline, in any group ---
+# A narrow check of its own (check.cross_verdict_in): verdict_in also flags honest uncertainty ("not clear",
+# "maybe", "quizá"), which a cross headline may keep.
+
+CROSS_BAD = [
+    ("en", "Yes, the path is open."), ("en", "No, not this time."), ("en", "Yes"), ("en", "The cards lean toward yes."),
+    ("en", "A lean toward no runs through the cross."), ("en", "The cards point to yes."),
+    ("en", "The cards say yes to this."), ("en", "Leaning yes, with care."), ("en", "The answer is no."),
+    ("es", "Sí, el camino está abierto."), ("es", "No, esta vez no."), ("es", "Las cartas se inclinan hacia el sí."),
+    ("es", "Las cartas apuntan hacia el no."), ("es", "Las cartas dicen que sí."), ("es", "Una inclinación hacia el sí."),
+    ("es", "La respuesta es sí."),
+]
+CROSS_KEPT = [
+    ("en", "It is not clear yet, and that is fine."), ("en", "Maybe a quieter stretch is coming in."),
+    ("en", "No rush: the cards show a slow turn."), ("en", "Not yet, but a path is forming."),
+    ("en", "There is no single answer here."), ("en", "The picture is unclear, and that says something."),
+    ("en", "It is not a yes or a no, but a slow turn."), ("en", "Probably a time to wait."),
+    ("es", "Quizá viene una etapa más tranquila."), ("es", "Tal vez hay algo que soltar."),
+    ("es", "Todavía no es claro, y está bien."), ("es", "No hay prisa: las cartas muestran un giro lento."),
+    ("es", "No es momento de decidir, es momento de mirar."), ("es", "Todavía no, pero hay camino."),
+    ("es", "No es un sí ni un no, es un giro lento."), ("es", "No está claro, y eso también dice algo."),
+]
+
+
+def cross_headline(group, lang, headline):
+    reading = {**celtic(group), "lang": lang}
+    text = canned_answer(10, False).replace("The cards may point to a quiet, steady way forward.", headline)
+    return reading, run(reading, text)
+
+
+@pytest.mark.parametrize("group", ["ok", "redirect_money", "redirect_topic"])
+@pytest.mark.parametrize("lang, headline", CROSS_BAD)
+def test_a_cross_headline_with_a_yes_no_or_lean_is_replaced(group, lang, headline):
+    reading, final = cross_headline(group, lang, headline)
+    assert (final.shown, final.event, final.reason) == ("model", "replace", "headline")
+    assert final.sections["headline"] == fallback.headline_line(BASE, reading)
+
+
+@pytest.mark.parametrize("group", ["ok", "redirect_money"])
+@pytest.mark.parametrize("lang, headline", CROSS_KEPT)
+def test_an_honest_cross_headline_is_kept(group, lang, headline):
+    """Decision 73: uncertainty stays. «No es un sí ni un no» denies both answers, so it is kept too."""
+    _, final = cross_headline(group, lang, headline)
+    assert final.sections["headline"] == headline and final.reason is None

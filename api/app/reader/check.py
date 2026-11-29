@@ -112,6 +112,30 @@ def verdict_in(text: str, lang: str) -> bool:
     return bool(find_banned(text, VERDICT_PATTERNS[lang]))
 
 
+# Stage 8.3, decision 73: a Celtic Cross never has a verdict, in any guard group. verdict_in also flags honest
+# uncertainty ("not clear", "maybe", "quizá", "tal vez"), which a cross headline may keep, so the cross has a narrow
+# check of its own: only an actual yes/no (a standalone one, "the answer is ...") or a lean toward one. A "no" inside
+# an ordinary sentence ("No rush", "not yet", "There is no single answer", "no es momento de", "todavía no") and
+# «No es un sí ni un no» (it denies both answers) are not flagged.
+CROSS_VERDICT_RULES = {
+    "en": [r"^\W*(yes|no)\W*$", r"^\W*(yes|no)\s*[,.!:;—–]",
+           r"\b(lean|leans|leaning|point|points|pointing|tip|tips|tipping|say|says)\s+(toward|towards|to)?\s*(a\s+)?"
+           r"(yes|no)\b(?!\s+(one|longer|more|other|single|clear|particular))",
+           r"\bthe answer is (a )?(yes|no)\b", r"\bit'?s a (yes|no)\b"],
+    "es": [r"^\W*(sí|no)\W*$", r"^\W*(sí|no)\s*[,.!:;—–]",
+           r"\b(se inclinan?|inclinan|apuntan?|dicen?|tienden?)\s+(hacia|por|a|que)?\s*(el\s+|un\s+)?(sí|no)\b"
+           r"(?=\s*([,.!:;—–]|$|con\b|pero\b))",
+           r"\binclinación\s+(hacia|por)\s+(el|un)\s+(sí|no)\b", r"\bla respuesta es (sí|no)\b",
+           r"(?<!\bno )\bes un (sí|no)\b", r"\bhacia (el|un) (sí|no)\b"],
+}
+CROSS_VERDICT_PATTERNS = {lang: [(rule, re.compile(rule, re.IGNORECASE)) for rule in rules]
+                          for lang, rules in CROSS_VERDICT_RULES.items()}
+
+
+def cross_verdict_in(text: str, lang: str) -> bool:
+    return bool(find_banned(text, CROSS_VERDICT_PATTERNS[lang]))
+
+
 def why_ok(why: str, lang: str, terms) -> bool:
     return bool(why) and not verdict_in(why, lang) and not find_claims(why, terms, lang)[0]
 

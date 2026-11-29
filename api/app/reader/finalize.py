@@ -11,6 +11,7 @@ stream and by the evals, so the evals grade exactly what a person would see.
   `<lang>_redirect` list (check.live_terms, stage 4.6).
 - A bad `why` written by the model: only `why` is replaced by the fixed line (a `why` filled from the base
   after a cut is not checked, so the reason stays "cut").
+- A Celtic Cross headline with a yes/no or a lean, in any group (check.cross_verdict_in, decision 73).
 - A yes/no reading without a verdict whose headline still sounds like one ("Yes, …", "Probably not"): only the
   headline is replaced by the card's keywords.
 """
@@ -71,7 +72,10 @@ def finalize(reading: dict, streamed: dict[str, str], seen: list[str], outcome, 
         final["why"] = fallback.reading_why(base, reading)
     # I2: a redirect group never gets a yes or no without a verdict, in any spread
     no_answer = kind == "yes_no" or reading["guard_group"] in ("redirect_topic", "redirect_person")
-    headline_replaced = no_answer and not with_why and check.verdict_in(final.get("headline", ""), lang)
+    headline = final.get("headline", "")
+    headline_replaced = not with_why and ((no_answer and check.verdict_in(headline, lang))
+                                          # decision 73: a cross has no verdict in any group; only a real yes/no or lean
+                                          or (kind == "celtic_cross" and check.cross_verdict_in(headline, lang)))
     if headline_replaced:
         final["headline"] = fallback.headline_line(base, reading)
     if final == streamed:
