@@ -7,10 +7,10 @@
 
 | Событие | Когда срабатывает | Параметры | На какой вопрос отвечает |
 |---|---|---|---|
-| `tool_view` | открыта страница-инструмент | `tool` (home, one_card, yes_no, love, daily, three_cards), `lang` | сколько людей дошли до инструмента |
+| `tool_view` | открыта страница-инструмент | `tool` (home, one_card, yes_no, love, daily, three_cards, celtic_cross — этап 8.3), `lang` | сколько людей дошли до инструмента |
 | `draw_click` | нажата «Вытянуть» | `tool`, `lang`, `has_question` (да/нет), `entry` (tool, card_page, hub) | начинают ли расклад и откуда |
 | `night_open` | ночь раскрылась | `tool`, `lang` | не ломается ли открытие |
-| `cards_revealed` | все карты перевёрнуты | `tool`, `cards_count` | досматривают ли раздачу |
+| `cards_revealed` | все карты перевёрнуты | `tool`, `cards_count` (1, 3; 10 — Кельтский крест, этап 8.3) | досматривают ли раздачу |
 | `reading_shown` | ответ чтеца показан | `tool`, `lang`, `ms_from_draw` | доходят ли до ответа и как быстро |
 | `save_click` | «Сохранить в дневник» | `tool`, `lang` | хотят ли сохранить |
 | `signup_done` | вход завершён | `method` (email, google, apple) | доходят ли до дневника |

@@ -41,6 +41,10 @@ VALID = [
     {"name": "summary_create", "lang": "es", "params": {}},
     {"name": "earlier_open", "tool": "love", "lang": "en", "params": {}},
     {"name": "earlier_signin_click", "tool": "love", "lang": "es", "params": {}},
+    # stage 8.3: the Celtic Cross page is a tool of its own, and its ten cards are revealed
+    {"name": "tool_view", "tool": "celtic_cross", "lang": "en", "params": {}},
+    {"name": "cards_revealed", "tool": "celtic_cross", "lang": "es", "params": {"cards_count": 10}},
+    {"name": "reading_shown", "tool": "celtic_cross", "lang": "en", "params": {"ms_from_draw": 41000}},
 ]
 
 INVALID = [
@@ -78,6 +82,9 @@ INVALID = [
     ({"name": "summary_create", "lang": "en", "params": {"month": "2026-11"}}, "params.month"),
     ({"name": "earlier_open", "tool": "love", "lang": "en", "params": {"reading": "abc"}}, "params.reading"),
     ({"name": "earlier_signin_click", "tool": "love", "lang": "en", "params": {"card": "major-18-moon"}}, "params.card"),
+    # stage 8.3: no other tool name, no other count
+    ({"name": "tool_view", "tool": "celtic", "lang": "en", "params": {}}, "tool"),
+    ({"name": "cards_revealed", "tool": "celtic_cross", "lang": "en", "params": {"cards_count": 9}}, "params.cards_count"),
     ({"name": "earlier_open", "lang": "en", "params": {}}, "tool"),
 ]
 

@@ -1049,3 +1049,44 @@ def test_person_yes_no_before_migration_008_answers_503_not_500(api):
             conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_verdict_allowed")
             conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_verdict_allowed CHECK (verdict IS NULL OR "
                          "(kind = 'yes_no' AND guard_group IN ('ok', 'redirect_money', 'redirect_person')))")
+
+
+# --- stage 8.3: the Celtic Cross (spec 2026-11-28 stage 8.3 §1, §3, §5) ---
+
+CELTIC = ["present", "challenge", "crown", "foundation", "recent_past", "near_future", "self", "environment",
+          "hopes_fears", "outcome"]
+
+
+def test_a_celtic_cross_is_ten_cards_in_waites_order_and_one_reading_of_the_day(api):
+    """Owner decisions 62, 68: anyone may lay it out, it uses one reading of the daily limit, Waite's order."""
+    body = create(api, kind="celtic_cross", question="What do I need to see about my work right now?")
+    assert [c["position"] for c in body["cards"]] == CELTIC
+    assert len({c["card_id"] for c in body["cards"]}) == 10 and all(c["name"] for c in body["cards"])
+    assert body["verdict"] is None and body["kind"] == "celtic_cross" and body["remaining"] == 1
+    assert guest_usage(api) == 1
+    assert create(api, kind="celtic_cross")["remaining"] == 0
+    response = post_reading(api.client, kind="celtic_cross", tz=MX)
+    assert response.status_code == 429 and response.json() == {"reason": "limit", "remaining": 0}
+
+
+def test_a_celtic_cross_takes_no_count(api):
+    response = post_reading(api.client, kind="celtic_cross", count=3, tz=MX)
+    assert response.status_code == 422 and response.json()["fields"] == ["count"]
+
+
+def test_a_celtic_cross_before_migration_011_answers_503_not_500(api):
+    """New code on a database without 011: the old CHECK on readings.kind refuses the row; nothing is saved."""
+    with api.db.connect() as conn:
+        conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_kind_check")
+        conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_kind_check "
+                     "CHECK (kind IN ('one', 'three', 'yes_no', 'card_page'))")
+    try:
+        response = post_reading(api.client, tz=MX, kind="celtic_cross")
+        assert response.status_code == 503 and response.json() == {"reason": "db"}
+        with api.db.connect() as conn:
+            assert conn.execute("SELECT count(*) AS n FROM readings").fetchone()["n"] == 0
+    finally:
+        with api.db.connect() as conn:
+            conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_kind_check")
+            conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_kind_check "
+                         "CHECK (kind IN ('one', 'three', 'yes_no', 'card_page', 'celtic_cross'))")

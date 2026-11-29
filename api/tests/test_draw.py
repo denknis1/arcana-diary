@@ -5,7 +5,7 @@ import pytest
 
 from app.cards import load_cards
 from app.config import load_settings
-from app.draw import KIND_COUNTS, card_count, daily_draw, draw, draw_spread, new_seed, positions
+from app.draw import CELTIC_POSITIONS, KIND_COUNTS, card_count, daily_draw, draw, draw_spread, new_seed, positions
 
 ORDER = load_cards(load_settings({}).content_dir).order
 
@@ -49,7 +49,7 @@ def test_bad_count_raises(n):
 
 
 def test_positions_and_kinds():
-    assert KIND_COUNTS == {"one": 1, "three": 3, "yes_no": 1, "card_page": 1}
+    assert KIND_COUNTS == {"one": 1, "three": 3, "yes_no": 1, "card_page": 1, "celtic_cross": 10}
     assert positions("three") == ("past", "present", "path")
     assert positions("yes_no") == ("card",)
     assert positions("card_page") == ("card",)
@@ -83,3 +83,20 @@ def test_yes_no_on_three_cards_has_no_time():
     assert draw_spread("abc", "yes_no", ORDER) == spread[:1]  # one card: the same first card of the seed
     with pytest.raises(ValueError):
         card_count("yes_no", 2)
+
+
+# --- stage 8.3: the Celtic Cross (spec §3, owner decision 68: Waite's order) ---
+
+def test_celtic_cross_draws_ten_distinct_cards_in_waites_order():
+    spread = draw_spread("celtic-seed", "celtic_cross", ORDER)
+    assert [c["position"] for c in spread] == ["present", "challenge", "crown", "foundation", "recent_past",
+                                               "near_future", "self", "environment", "hopes_fears", "outcome"]
+    assert list(CELTIC_POSITIONS) == [c["position"] for c in spread]
+    assert len({c["card_id"] for c in spread}) == 10
+    assert spread == draw_spread("celtic-seed", "celtic_cross", ORDER)  # the seed reproduces the reading
+    assert card_count("celtic_cross") == 10
+
+
+def test_celtic_cross_takes_no_count():
+    """count belongs to yes_no only: any other kind keeps its own number (the API answers 422 before this)."""
+    assert card_count("celtic_cross", 3) == 10

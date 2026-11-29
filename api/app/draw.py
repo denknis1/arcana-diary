@@ -9,9 +9,13 @@ import secrets
 from datetime import date
 from typing import Sequence
 
-KIND_COUNTS = {"one": 1, "three": 3, "yes_no": 1, "card_page": 1}
+KIND_COUNTS = {"one": 1, "three": 3, "yes_no": 1, "card_page": 1, "celtic_cross": 10}
 YES_NO_COUNTS = (1, 3)  # stage 4.5 §4: yes/no on one card (the default) or on three, the yes and no cards decide
 THREE_POSITIONS = ("past", "present", "path")
+# stage 8.3 §3 (owner decision 68): the Celtic Cross in Waite's order (The Pictorial Key to the Tarot, pp. 301-303):
+# the cross 1-6, then the staff 7-10 from the bottom up
+CELTIC_POSITIONS = ("present", "challenge", "crown", "foundation", "recent_past", "near_future", "self", "environment",
+                    "hopes_fears", "outcome")
 SINGLE_POSITION = "card"
 
 
@@ -41,9 +45,13 @@ def card_count(kind: str, count: int | None = None) -> int:
 
 
 def positions(kind: str, count: int | None = None) -> tuple[str, ...]:
-    """Past, present, path for the three-card reading; "card" for every card of the others — three yes/no cards
-    have no time (stage 4.5 §4)."""
-    return THREE_POSITIONS if kind == "three" else (SINGLE_POSITION,) * card_count(kind, count)
+    """Past, present, path for the three-card reading; Waite's ten places for the Celtic Cross (stage 8.3 §3); "card"
+    for every card of the others — three yes/no cards have no time (stage 4.5 §4)."""
+    if kind == "three":
+        return THREE_POSITIONS
+    if kind == "celtic_cross":
+        return CELTIC_POSITIONS
+    return (SINGLE_POSITION,) * card_count(kind, count)
 
 
 def draw_spread(seed: str, kind: str, card_ids: Sequence[str], count: int | None = None) -> list[dict]:

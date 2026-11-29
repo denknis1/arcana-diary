@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from app.limits import utc_day
 
-TOOLS = ("home", "one_card", "yes_no", "love", "daily", "three_cards")
+TOOLS = ("home", "one_card", "yes_no", "love", "daily", "three_cards", "celtic_cross")  # celtic_cross: stage 8.3
 
 
 def _one_of(*allowed):
@@ -25,7 +25,7 @@ EVENTS = {
     "tool_view": (True, {}),
     "draw_click": (True, {"has_question": _one_of(True, False), "entry": _one_of("tool", "card_page", "hub")}),
     "night_open": (True, {}),
-    "cards_revealed": (True, {"cards_count": _one_of(1, 3)}),
+    "cards_revealed": (True, {"cards_count": _one_of(1, 3, 10)}),  # 10: the Celtic Cross (stage 8.3)
     "reading_shown": (True, {"ms_from_draw": _ms}),
     "save_click": (True, {}),
     "signup_done": (False, {"method": _one_of("email", "google", "apple")}),
