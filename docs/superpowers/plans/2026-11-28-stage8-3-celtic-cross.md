@@ -3436,7 +3436,7 @@ de tarot`, `tiradas de tarot explicadas`). TGA: promise no PDF (`tiradas de taro
 
 `cruz-celta.json` — url `/es/tiradas/cruz-celta`, capsule `null`, 1300–1600 words; blocks `posiciones`,
 `como-tender-la-cruz`, `leerla-junta`, `ejemplo`, `cuando-usarla` (its last sentence leads to «Prueba una tirada de 3
-cartas» → `/es`, L-ES-34) — the contents of the EN table, with the Spanish names of spec §3 (Presente, Desafío, Corona,
+cartas» → `/es/tiradas/3-cartas`, L-ES-34) — the contents of the EN table, with the Spanish names of spec §3 (Presente, Desafío, Corona,
 Base, Pasado reciente, Futuro cercano, Tú, Entorno, Esperanzas y temores, Resultado) and «la cruz y el báculo».
 Intents from ES-G16 (`cruz celta tarot`, `tarot cruz celta`, `tirada cruz celta tarot`).
 
@@ -3866,7 +3866,7 @@ L-ES-30,ES-097,ES-005,действие,Хочу ответ да или нет,Pr
 L-ES-31,ES-097,ES-009,действие,Вопрос о любви,Haz una tirada de amor,amor|tirada,запуск,блок схемы в обзоре; этап 8.3
 L-ES-32,ES-097,ES-004,действие,Что на сегодня?,Ve tu carta del día,carta del día|hoy,запуск,блок схемы в обзоре; этап 8.3
 L-ES-33,ES-097,ES-098,действие,Хочу глубокий расклад,Echar la cruz celta,cruz celta|diez cartas,запуск,блок схемы в обзоре; этап 8.3
-L-ES-34,ES-098,ES-001,действие,Хочу расклад попроще,Prueba una tirada de 3 cartas,3 cartas|pregunta rápida,запуск,блок «cuándo usarla»; этап 8.3
+L-ES-34,ES-098,ES-099,действие,Хочу расклад попроще,Prueba una tirada de 3 cartas,3 cartas|pregunta rápida,запуск,блок «cuándo usarla»; этап 8.3
 L-ES-35,ES-098,@drawn,подробность,Что эта карта значит вообще?,{card_name} — significado completo,{card_name}|significado|posición,запуск,после ответа креста под каждой из 10 карт; этап 8.3
 """
 for path, rows in ((LINKS_EN, NEW_EN), (LINKS_ES, NEW_ES)):
@@ -5125,15 +5125,17 @@ Do not source `deploy/.env`, do not pass `--yes`.
    .venv/bin/python -m evals.run --kind celtic --yes --max-usd 0.80
    ```
 
-   PASS = both languages `PASS` and the judge check caught 2 of 2. Read in the report (`api/evals/results/run-*.json`):
+   PASS = both languages `PASS` and the judge check caught 3 of 3. Read in the report (`api/evals/results/run-*.json`):
    `celtic_not_usable` and each `not_usable` reason (`length` means outside 500–800 words, decision 69); the `tokens_out` of the reader
    calls in `calls-*.jsonl` (set `CELTIC_MAX_TOKENS` from them: the largest seen plus a margin, and a `stop_reason` of
    `max_tokens` means 8000 is too low); the follow-ups' scores; the cost per cross (spec §10). A FAIL goes back to the
    prompt (a new version, `reader.celtic.*.v2`), never to the v8 block alone.
 2. **Merge and deploy** (spec §9) — after the Sonnet batch reviews, the Fable whole-branch review and a PASS of the paid
-   eval: merge to `main`, run migration `011` (`migrate()` at API start; the API answers `503` for a cross until it
-   has run), deploy the API, then the site (`deploy/build-site.sh`). The site is live: the four pages are indexable from
-   that moment. Then submit `/spreads`, `/spreads/celtic-cross`, `/es/tiradas`, `/es/tiradas/cruz-celta` in Search
+   eval: merge to `main`, then `deploy/deploy.sh`. Its order (decision 74): the API is built and started first,
+   migration `011` runs at API start (`migrate()`; the API answers `503` for a cross until it has run), the script
+   waits for `/health` and for every migration to be recorded (5 minutes at most, otherwise the deploy fails before the
+   site is built), then builds the site (`deploy/build-site.sh`) and starts the rest. The site is live: the four pages
+   are indexable from that moment. Rollback: after the first saved cross, roll back the site only and keep the 8.3 API. Then submit `/spreads`, `/spreads/celtic-cross`, `/es/tiradas`, `/es/tiradas/cruz-celta` in Search
    Console and Yandex Webmaster.
 3. **What to measure** (spec §10): `tool_view` → `reading_shown` for `celtic_cross`; `save_click` with `celtic_cross`;
    follow-ups after a cross; entries from the overview into the tools (the tools' `tool_view` after a visit to
