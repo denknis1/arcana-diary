@@ -1090,3 +1090,40 @@ def test_a_celtic_cross_before_migration_011_answers_503_not_500(api):
             conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_kind_check")
             conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_kind_check "
                          "CHECK (kind IN ('one', 'three', 'yes_no', 'card_page', 'celtic_cross'))")
+
+
+def test_a_celtic_cross_streams_ten_paragraphs_with_its_own_prompt_and_ceiling(api):
+    """Owner decisions 64, 67: its own prompt (reader.celtic v1), its own max_tokens; the answer is saved whole."""
+    body = create(api, kind="celtic_cross", question="What do I need to see about my work right now?")
+    events = stream(api, body["id"])
+    assert events[0][0] == "meta" and events[0][1]["prompt_version"] == "reader.celtic.en.v1"
+    sections = stream_sections(events)
+    assert list(sections) == ["headline", *(f"card{i}" for i in range(1, 11)), "synthesis", "step"]
+    assert events[-1] == ("done", {"answer_shown": "model"})
+    [call] = api.reader.stream_calls()
+    assert call["system"] == api.ctx.prompts[("reader.celtic", "en")].text and call["max_tokens"] == 8000
+    content = call["messages"][0]["content"]
+    assert '<cards count="10">' in content and 'position="hopes and fears"' in content
+    row = saved(api, body["id"])
+    assert row["prompt_version"] == "reader.celtic.en.v1" and len(row["answer"]["model"]) == 13
+    with api.db.connect() as conn:
+        log = conn.execute("SELECT purpose, prompt_version FROM llm_calls WHERE purpose = 'reader'").fetchall()
+    assert log == [{"purpose": "reader", "prompt_version": "reader.celtic.en.v1"}]
+
+
+def test_the_other_kinds_keep_the_v8_prompt_and_4000_tokens(api):
+    body = create(api, kind="three")
+    stream(api, body["id"])
+    [call] = api.reader.stream_calls()
+    assert call["system"] == api.ctx.prompts[("reader", "en")].text and call["max_tokens"] == 4000
+
+
+def test_a_follow_up_on_a_celtic_cross_gets_its_places(api):
+    """Spec §5: the shared follow-up prompt; the cards go into it with the Celtic Cross's places."""
+    body = create(api, kind="celtic_cross", lang="es")
+    stream(api, body["id"])
+    response = api.client.post(f"/api/readings/{body['id']}/followups", json={"question": "¿Y qué hago con esto?"})
+    assert response.status_code == 200, response.text
+    call = api.reader.stream_calls()[-1]
+    assert call["system"] == api.ctx.prompts[("followup", "es")].text
+    assert 'position="esperanzas y temores"' in call["messages"][0]["content"]

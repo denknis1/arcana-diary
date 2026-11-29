@@ -168,3 +168,37 @@ def test_three_yes_no_cards_need_three_card_sections():
     assert required_sections("yes_no", True) == required_sections("yes_no", True, 1) == [
         "headline", "card1", "step", "why"]
     assert required_sections("three", False) == required_sections("three", False, 3)
+
+
+# --- stage 8.3: the Celtic Cross has ten card sections and a conclusion ---
+
+CELTIC_SECTIONS = ["headline", *(f"card{i}" for i in range(1, 11)), "synthesis", "step"]
+
+
+def test_the_celtic_cross_asks_for_ten_cards_a_synthesis_and_a_step():
+    assert required_sections("celtic_cross", False) == CELTIC_SECTIONS
+    assert required_sections("celtic_cross", False, 10) == CELTIC_SECTIONS
+
+
+def test_card_10_is_its_own_section_and_card_1_stays_card_1():
+    lines = ["[[headline]]", "Ten cards, one story."]
+    for i in range(1, 11):
+        lines += [f"**[[card {i}]]**", f"Paragraph {i}."]
+    lines += ["[[synthesis]]", "Together.", "[[step]]", "Write one line today."]
+    parser, events = feed_all(["\n".join(lines) + "\n"])
+    assert parser.seen == CELTIC_SECTIONS
+    sections = parser.sections()
+    assert sections["card1"] == "Paragraph 1." and sections["card10"] == "Paragraph 10."
+    # the same answer one character at a time gives the same sections (a marker split across chunks)
+    assert feed_all(list("\n".join(lines) + "\n"))[0].sections() == sections
+
+
+@pytest.mark.parametrize("marker", ["[[card 10]]", "**[[card 10]]**", "[[card10]]", "## [[Card 7]]"])
+def test_the_celtic_markers_are_accepted(marker):
+    from app.reader.sections import _MARKER
+    assert _MARKER.match(marker + "\n") and _MARKER.match(marker + " text")
+
+
+def test_card_11_is_not_a_marker():
+    parser, _ = feed_all(["[[headline]]\nA.\n[[card 11]]\nB.\n"])
+    assert parser.seen == ["headline"] and parser.sections()["headline"] == "A.\n[[card 11]]\nB."

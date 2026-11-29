@@ -6,8 +6,15 @@ from app.reader.sections import required_sections
 
 REVERSED_WHY = {"en": "The card is reversed, so its answer softens: not clear yet.",
                 "es": "La carta salió al revés: su respuesta se suaviza, todavía no está claro."}
-POSITION_TITLES = {"en": {"past": "Past", "present": "Present", "path": "Where it leads"},
-                   "es": {"past": "Pasado", "present": "Presente", "path": "Hacia dónde va"}}
+POSITION_TITLES = {"en": {"past": "Past", "present": "Present", "path": "Where it leads",
+                          # stage 8.3 §3: the Celtic Cross's places ("Present" is its first)
+                          "challenge": "Challenge", "crown": "Crown", "foundation": "Foundation",
+                          "recent_past": "Recent past", "near_future": "Near future", "self": "You",
+                          "environment": "Environment", "hopes_fears": "Hopes and fears", "outcome": "Outcome"},
+                   "es": {"past": "Pasado", "present": "Presente", "path": "Hacia dónde va",
+                          "challenge": "Desafío", "crown": "Corona", "foundation": "Base",
+                          "recent_past": "Pasado reciente", "near_future": "Futuro cercano", "self": "Tú",
+                          "environment": "Entorno", "hopes_fears": "Esperanzas y temores", "outcome": "Resultado"}}
 REVERSED_WORD = {"en": "reversed", "es": "al revés"}  # stage 4.6: agrees with every card name
 # how three yes/no votes add up (rule decisive_majority: "not clear" cards abstain); no verdict words, the site
 # shows the verdict right above

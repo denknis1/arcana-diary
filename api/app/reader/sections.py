@@ -1,4 +1,5 @@
-"""Streaming parser of section markers (§2.2). A marker starts a line: [[headline]], [[card 1]] … [[why]], and
+"""Streaming parser of section markers (§2.2). A marker starts a line: [[headline]], [[card 1]] … [[card 10]] (the
+Celtic Cross, stage 8.3), [[synthesis]], [[step]], [[why]], and
 [[crisis]] — the reader's safety net (§8.6). Markdown decoration around it (**, ##) is ignored, and text may follow
 the marker on the same line. The exception is [[crisis]]: it is recognised anywhere in the text (inline, split
 across chunks), and its characters are never emitted as text.
@@ -9,8 +10,10 @@ a marker. Text before the first marker goes to "headline".
 import re
 from dataclasses import dataclass
 
-SECTION_ORDER = ("headline", "card1", "card2", "card3", "synthesis", "step", "why")
-_NAMES = r"(headline|card\s*[123]|synthesis|step|why|crisis)"
+from app.draw import KIND_COUNTS
+
+SECTION_ORDER = ("headline", *(f"card{i}" for i in range(1, 11)), "synthesis", "step", "why")
+_NAMES = r"(headline|card\s*(?:10|[1-9])|synthesis|step|why|crisis)"
 _MARKER = re.compile(r"^\s*[#*_]*\s*\[\[\s*" + _NAMES + r"\s*\]\][*_]*[ \t]*(.*)$", re.IGNORECASE | re.DOTALL)
 _PARTIAL = re.compile(r"^\s*[#*_]*\s*(\[(\[[a-z0-9 ]*(\](\][*_ \t\r]*)?)?)?)?$", re.IGNORECASE)
 _CRISIS = re.compile(r"\[\[\s*crisis\s*\]\]", re.IGNORECASE)
@@ -27,10 +30,11 @@ class Event:
 
 def required_sections(kind: str, with_why: bool, cards: int | None = None) -> list[str]:
     """with_why: the reading has a verdict (yes/no, and not a redirect_topic question: NO_VERDICT_GROUPS).
-    cards: how many were drawn (stage 4.5 §4: a yes/no reading may have three); None — the kind's own number."""
-    n = cards or (3 if kind == "three" else 1)
+    cards: how many were drawn (stage 4.5 §4: a yes/no reading may have three); None — the kind's own number.
+    Stage 8.3: the Celtic Cross asks for card1…card10 and a synthesis (its conclusion), as three cards do."""
+    n = cards or KIND_COUNTS[kind]
     names = ["headline"] + [f"card{i}" for i in range(1, n + 1)]
-    if n == 3:
+    if n > 1:
         names.append("synthesis")
     names.append("step")
     if with_why:

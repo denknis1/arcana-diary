@@ -176,3 +176,34 @@ def test_person_reading_with_a_verdict_replaces_a_bad_why_alone():
     final = run(reading, text)
     assert (final.shown, final.event, final.reason) == ("model", "replace", "why")
     assert final.sections["why"] == fallback.reading_why(BASE, reading)
+
+
+# --- stage 8.3: the Celtic Cross ---
+
+def celtic(group="ok"):
+    from app.draw import draw_spread
+    return make_reading(kind="celtic_cross", topic=None, guard_group=group,
+                        cards=draw_spread("finalize-celtic", "celtic_cross", BASE.order))
+
+
+def test_a_whole_celtic_answer_is_shown_as_is():
+    final = run(celtic(), canned_answer(10, False))
+    assert (final.shown, final.event, final.reason) == ("model", None, None)
+    assert [name for name in final.sections] == ["headline", *(f"card{i}" for i in range(1, 11)), "synthesis", "step"]
+
+
+def test_a_celtic_answer_without_card_7_gets_it_from_the_card_base():
+    text = canned_answer(10, False).replace("[[card 7]]\n", "")  # card 7's text then belongs to card 6
+    reading = celtic()
+    final = run(reading, text)
+    assert (final.shown, final.event, final.reason) == ("model", "replace", "sections")
+    expected = fallback.card_line(BASE.excerpts(reading["cards"], "en", None)[6], "en")
+    assert final.sections["card7"] == expected and expected.startswith("You: ")
+
+
+def test_the_celtic_fallback_names_each_place():
+    final = run(celtic(), "", outcome=None)  # the daily budget is spent
+    assert (final.shown, final.reason) == ("fallback", "budget")
+    titles = [final.sections[f"card{i}"].split(":", 1)[0] for i in range(1, 11)]
+    assert titles == ["Present", "Challenge", "Crown", "Foundation", "Recent past", "Near future", "You",
+                      "Environment", "Hopes and fears", "Outcome"]

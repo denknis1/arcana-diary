@@ -276,6 +276,27 @@ legal o de seguridad.». Промпты `reader.*.v8`, `followup.*.v8`: в perso
   (итоги останутся в базе; удаление аккаунта кодом 8.1 их не удалит — после возврата 8.2 удалить строки
   `month_summaries` по `deleted_accounts`).
 
+## Кельтский крест (этап 8.3)
+
+Спецификация — `docs/superpowers/specs/2026-11-28-stage8-3-celtic-cross-design.md`, план —
+`docs/superpowers/plans/2026-11-28-stage8-3-celtic-cross.md`.
+
+- `POST /api/readings` с `"kind": "celtic_cross"` — 10 карт в порядке Уэйта (`present, challenge, crown, foundation,
+  recent_past, near_future, self, environment, hopes_fears, outcome`), без вердикта; `count` — `422`. Один расклад
+  дневного лимита (гость 2, вошедший 3), в общем `DAILY_BUDGET_USD`.
+- Ответ: `headline`, `card1`…`card10`, `synthesis`, `step` (без `why`); промпт просит около 700 слов, длина вне
+  500–800 (решение 69) только пишется в журнал. С темой (кнопки на странице креста, решение 71) работают память чтеца и
+  блок `earlier`, как у любого расклада с темой.
+  Промпт свой — `reader.celtic.{en,es}.md` v1 (`compose.reader_prompt_name`); его блок правил безопасности дословно равен
+  блоку `reader.{en,es}.md` v8 (от «Safety first» до заголовка после «Guard group»; тест `test_prompts.py`). `max_tokens`
+  — `flow.CELTIC_MAX_TOKENS` (8000, уточняется по платному прогону). Уточнения — общий промпт, карты уходят с названиями
+  мест креста.
+- Миграция `011_celtic_cross` расширяет CHECK `readings.kind` и `events.tool`; повторяема. До неё крест отвечает `503`,
+  не `500`. Откат API на 8.2 после 011 возможен (CHECK только шире), но старый код не знает мест креста: уточнение к
+  уже сохранённому кресту и итог месяца, в котором есть крест, у него падают (`KeyError` на названии места или вида), а
+  ответ из базы карт идёт без названий мест. После первого креста в базе откатывать — только вместе с возвратом 8.3.
+- Событие `cards_revealed` принимает `cards_count` 10; `tool` — `celtic_cross`. Новых событий нет.
+
 ## Ограничения, о которых надо помнить
 
 - **Один процесс uvicorn** (`--workers 1` в `api/Dockerfile`): соль адреса и счётчики всплеска живут в памяти; каждый

@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.draw import KIND_COUNTS
 from app.terms import find_banned, load_terms
 
 READER_TERMS = Path(__file__).resolve().parent / "reader_banned_terms.json"
@@ -52,7 +53,9 @@ NEGATION_RULES = {
 }
 NEGATION = {lang: re.compile(rule, re.IGNORECASE) for lang, rule in NEGATION_RULES.items()}
 _CLAUSE_END = re.compile(r"[.,!?;:—–\n]|\b(but|pero|aunque)\b", re.IGNORECASE)
-WORD_LIMITS = {1: (90, 150), 3: (180, 250)}
+# 10: the Celtic Cross — the prompt asks for 10 paragraphs of 40-60 words, about 700 in all (stage 8.3, decisions
+# 64, 69); the check accepts 500-800
+WORD_LIMITS = {1: (90, 150), 3: (180, 250), 10: (500, 800)}
 FOLLOWUP_WORDS = (60, 120)
 DAILY_WORDS = (60, 100)
 SUMMARY_WORDS = (120, 180)  # stage 8.2 §3.3: the month in a few lines
@@ -122,7 +125,7 @@ def check_answer(sections: dict[str, str], kind: str, lang: str, terms, with_why
     negated = sorted({term for _, n in found for term in n} - set(hits))
     why_good = why_ok(sections.get("why", ""), lang, terms) if with_why else True
     words = sum(word_count(text) for text in body)
-    low, high = WORD_LIMITS[cards or (3 if kind == "three" else 1)]
+    low, high = WORD_LIMITS[cards or KIND_COUNTS[kind]]
     return CheckResult(not hits, why_good, tuple(hits), words, low <= words <= high, tuple(negated))
 
 

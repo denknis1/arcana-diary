@@ -292,3 +292,38 @@ def test_summary_messages_skip_an_unknown_card_or_topic(caplog):
 def test_the_celtic_cross_is_read_with_its_own_prompt():
     assert compose.reader_prompt_name("celtic_cross") == "reader.celtic"
     assert {compose.reader_prompt_name(k) for k in ("one", "three", "yes_no", "card_page")} == {"reader"}
+
+
+# --- stage 8.3: the Celtic Cross's places in the model input and in the month summary ---
+
+CROSS_CARDS = [{"card_id": cid, "position": place, "reversed": i == 9} for i, (cid, place) in enumerate(zip(
+    ["major-00-fool", "major-16-tower", "major-19-sun", "pentacles-04-four", "cups-05-five", "wands-03-three",
+     "major-08-strength", "swords-04-four", "major-18-moon", "major-21-world"],
+    ["present", "challenge", "crown", "foundation", "recent_past", "near_future", "self", "environment",
+     "hopes_fears", "outcome"]))]
+
+
+@pytest.mark.parametrize("lang, labels", [
+    ("en", ["present", "challenge", "crown", "foundation", "recent past", "near future", "you", "environment",
+            "hopes and fears", "outcome"]),
+    ("es", ["presente", "desafío", "corona", "base", "pasado reciente", "futuro cercano", "tú", "entorno",
+            "esperanzas y temores", "resultado"]),
+])
+def test_the_reader_gets_the_ten_places_by_name(lang, labels):
+    reading = make_reading(kind="celtic_cross", lang=lang, topic=None, cards=CROSS_CARDS)
+    text = compose.reading_input(reading, BASE.excerpts(CROSS_CARDS, lang, None), None)
+    assert f'<reading kind="celtic_cross" lang="{lang}"' in text and '<cards count="10">' in text
+    for n, label in enumerate(labels, 1):
+        assert f'<card n="{n}" position="{label}"' in text
+    assert "<verdict" not in text and "vote:" not in text
+
+
+def test_a_celtic_cross_goes_into_the_month_summary_with_its_kind_and_places():
+    row = {"created_at": datetime(2026, 11, 3, 18, 0, tzinfo=timezone.utc), "kind": "celtic_cross", "topic": None,
+           "question": None, "cards": CROSS_CARDS, "verdict": None, "guard_group": "ok", "guard_source": None}
+    tally = insights.month_cards([row], [], BASE.deck, BASE.order)
+    en = summary_messages(date(2026, 11, 1), "en", [row], [], BASE, timezone.utc, tally)[0]["content"]
+    assert '<reading date="2026-11-03" kind="Celtic Cross">' in en
+    assert "The Fool (present, upright); The Tower (challenge, upright)" in en and "(outcome, reversed)" in en
+    es = summary_messages(date(2026, 11, 1), "es", [row], [], BASE, timezone.utc, tally)[0]["content"]
+    assert 'kind="cruz celta"' in es and "(resultado, al revés)" in es

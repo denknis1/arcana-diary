@@ -31,7 +31,14 @@ from app.safety import content
 log = logging.getLogger("arcana.reader")
 
 READER_MAX_TOKENS = 4000
+# stage 8.3 §5: the Celtic Cross writes about 700 words (with adaptive thinking) — its own ceiling; the starting value,
+# to be set from the paid eval run
+CELTIC_MAX_TOKENS = 8000
 _END = object()
+
+
+def reader_max_tokens(kind: str) -> int:
+    return CELTIC_MAX_TOKENS if kind == "celtic_cross" else READER_MAX_TOKENS
 
 
 def sse(event: str, data: dict) -> str:
@@ -383,15 +390,15 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
     if not claimed:
         yield sse("error", {"reason": "in_progress"})
         return
-    prompt = ctx.prompts[("reader", lang)]
+    prompt = ctx.prompts[(compose.reader_prompt_name(kind), lang)]  # stage 8.3: the Celtic Cross has its own
+    max_tokens = reader_max_tokens(kind)
     yield _meta(ctx, reading, prompt.version, False)
     parser, outcome = SectionParser(), None
     if not spent:
         excerpts = ctx.cards.excerpts(reading["cards"], lang, reading["topic"])
         messages = compose.reader_messages(reading, excerpts, verdict_label(ctx, reading), history,
                                            compose.card_votes(reading, ctx.cards))
-        for item in run_stream(ctx.reader, prompt.text, messages, READER_MAX_TOKENS,
-                               ctx.settings.first_token_timeout_s):
+        for item in run_stream(ctx.reader, prompt.text, messages, max_tokens, ctx.settings.first_token_timeout_s):
             if isinstance(item, Chunk):
                 for event in parser.feed(item.text):
                     if "crisis" not in parser.seen:  # the safety net: nothing after [[crisis]] is shown
@@ -423,8 +430,7 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
             else:
                 repo.save_answer(conn, reading["id"], final.answer, final.shown, ctx.reader.model, prompt.version)
             if outcome is not None:
-                log_call(conn, ctx, reading["id"], "reader", ctx.reader.model, prompt.version, outcome,
-                         READER_MAX_TOKENS)
+                log_call(conn, ctx, reading["id"], "reader", ctx.reader.model, prompt.version, outcome, max_tokens)
     except DatabaseUnavailable as exc:
         log.error("reading stream: the answer was not saved: %s", exc)  # stage 4.4b §9
         release_claim(ctx, reading["id"])  # nothing was saved: the next stream may write the answer

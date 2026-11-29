@@ -33,8 +33,15 @@ SITUATIONS = {
     "complicated": {"en": "it's complicated", "es": "es complicado"},
 }
 POSITION_LABELS = {
-    "en": {"past": "past", "present": "present", "path": "where it leads", "card": "single card"},
-    "es": {"past": "pasado", "present": "presente", "path": "hacia dónde va", "card": "carta única"},
+    "en": {"past": "past", "present": "present", "path": "where it leads", "card": "single card",
+           # stage 8.3 §3 (owner decision 63): the Celtic Cross's places by their classic names; "present" is its first
+           "challenge": "challenge", "crown": "crown", "foundation": "foundation", "recent_past": "recent past",
+           "near_future": "near future", "self": "you", "environment": "environment",
+           "hopes_fears": "hopes and fears", "outcome": "outcome"},
+    "es": {"past": "pasado", "present": "presente", "path": "hacia dónde va", "card": "carta única",
+           "challenge": "desafío", "crown": "corona", "foundation": "base", "recent_past": "pasado reciente",
+           "near_future": "futuro cercano", "self": "tú", "environment": "entorno",
+           "hopes_fears": "esperanzas y temores", "outcome": "resultado"},
 }
 # stage 4.6, owner decision 3: Spanish "al derecho" / "al revés" — "derecha" / "invertida" clash with masculine
 # card names ("El Emperador, invertida")
@@ -43,8 +50,10 @@ ORIENTATION = {"en": ("upright", "reversed"), "es": ("al derecho", "al revés")}
 ONE_OF_THREE = {"en": "one of three", "es": "una de tres"}
 # stage 8.2 §4: the month summary's input
 KIND_LABELS = {
-    "en": {"one": "one card", "three": "three cards", "yes_no": "yes or no", "card_page": "one card"},
-    "es": {"one": "una carta", "three": "tres cartas", "yes_no": "sí o no", "card_page": "una carta"},
+    "en": {"one": "one card", "three": "three cards", "yes_no": "yes or no", "card_page": "one card",
+           "celtic_cross": "Celtic Cross"},
+    "es": {"one": "una carta", "three": "tres cartas", "yes_no": "sí o no", "card_page": "una carta",
+           "celtic_cross": "cruz celta"},
 }
 SUIT_LABELS = {
     "en": {"major": "major arcana", "cups": "Cups", "pentacles": "Pentacles", "swords": "Swords", "wands": "Wands"},

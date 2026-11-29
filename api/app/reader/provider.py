@@ -29,7 +29,7 @@ def canned_answer(n_cards: int, why: bool) -> str:
     for i in range(1, n_cards + 1):
         lines += [f"[[card {i}]]", f"Card {i} can suggest a moment to slow down and notice what matters to you. "
                   "It may be worth asking which small choice feels most like your own."]
-    if n_cards == 3:
+    if n_cards > 1:  # three cards and the Celtic Cross (stage 8.3)
         lines += ["[[synthesis]]", "Together the cards can describe a path from effort toward calmer ground."]
     lines += ["[[step]]", "Write down one small thing you can do this week, then do it."]
     if why:
@@ -67,7 +67,7 @@ def _canned_for(messages: list[dict]) -> str:
         return canned_summary()  # stage 8.2: the month in a few lines
     if len(messages) > 1 or first.startswith("<daily"):
         return canned_text()  # a follow-up or the card of the day: plain text
-    match = re.search(r'<cards count="(\d)"', first)
+    match = re.search(r'<cards count="(\d+)"', first)
     return canned_answer(int(match.group(1)) if match else 1, "<verdict" in first)
 
 
