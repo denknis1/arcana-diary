@@ -115,3 +115,24 @@ def test_any_failure_in_the_block_gives_no_block_not_a_500(api, caplog):
     assert body["earlier"] == []
     assert "KeyError" in caplog.text and "Question 100" not in caplog.text and "How can I open up" not in caplog.text
 
+
+
+# --- stage 8.3, owner decision 71: a Celtic Cross with a topic has the reader's memory and the block, as any reading ---
+
+def test_a_celtic_cross_with_a_topic_gets_the_history_and_the_earlier_block(api):
+    from psycopg.types.json import Jsonb
+
+    from app.draw import draw_spread
+    past(api, 100, topic="work")
+    cross = past(api, 50, topic="work")
+    with api.db.connect() as conn:
+        conn.execute("UPDATE readings SET kind = 'celtic_cross', cards = %s WHERE id = %s",
+                     (Jsonb(draw_spread("earlier-cross", "celtic_cross", api.ctx.cards.order)), cross["id"]))
+    body = create(api, headers=bearer(ANA), kind="celtic_cross", topic="work", question="What do I need to see at work?")
+    assert [e["kind"] for e in body["earlier"]] == ["celtic_cross", "three"] and body["topic"] == "work"
+    assert len(body["earlier"][0]["cards"]) == 10 and all(c["name"] for c in body["earlier"][0]["cards"])
+    api.client.get(f"/api/readings/{body['id']}/stream", headers=bearer(ANA))
+    call = api.reader.stream_calls()[-1]
+    content = call["messages"][0]["content"]
+    assert call["system"] == api.ctx.prompts[("reader.celtic", "en")].text
+    assert content.startswith("<history>") and content.count("<past ") == 2 and "<topic>work</topic>" in content

@@ -363,3 +363,17 @@ def test_they_feel_about_things_is_not_a_claim(text):
     """Walk-through 22.11.2026: "they feel" about moments or plans is not another person's feelings."""
     result = check_answer(one_card(headline=text), "one", "en", TERMS["en"], with_why=False)
     assert result.body_ok and result.banned == ()
+
+
+# --- stage 8.3: the Celtic Cross's length (decisions 64, 69: about 650 asked, 500-800 accepted) is logged only ---
+
+@pytest.mark.parametrize("per_card, words, ok", [(60, 604, True), (50, 504, True), (45, 454, False), (1, 14, False)])
+def test_the_celtic_cross_length_is_500_to_800_words(per_card, words, ok):
+    from app.reader.check import WORD_LIMITS, check_answer, load_reader_terms, live_terms
+    assert WORD_LIMITS[10] == (500, 800)
+    terms = live_terms(load_reader_terms(), "en", "ok")
+    paragraph = " ".join(["calm"] * per_card)
+    sections = {"headline": "Ten cards.", **{f"card{i}": paragraph for i in range(1, 11)}, "synthesis": "Together.",
+                "step": "Write."}
+    result = check_answer(sections, "celtic_cross", "en", terms, False)
+    assert (result.body_ok, result.length_ok, result.words) == (True, ok, words)

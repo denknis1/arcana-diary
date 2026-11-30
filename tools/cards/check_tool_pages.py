@@ -29,6 +29,8 @@ PLAN = {
         "about": ("/about", 400, 900, None), "how-readings-work": ("/how-readings-work", 800, 1500, None),
         "contact": ("/contact", 80, 400, None), "privacy": ("/privacy", 1200, 3000, None),
         "terms": ("/terms", 1000, 2500, None),
+        # stage 8.3: the spreads overview (a hub with a capsule) and the Celtic Cross (a tool page)
+        "spreads": ("/spreads", 900, 1200, True), "celtic-cross": ("/spreads/celtic-cross", 1200, 1500, False),
     },
     "es": {
         "home": ("/es", 1200, 1400, False), "carta-del-dia": ("/es/carta-del-dia", 800, 1000, False),
@@ -39,6 +41,8 @@ PLAN = {
         "como-funcionan-las-lecturas": ("/es/como-funcionan-las-lecturas", 800, 1500, None),
         "contacto": ("/es/contacto", 80, 400, None), "privacidad": ("/es/privacidad", 1200, 3000, None),
         "terminos": ("/es/terminos", 1000, 2500, None),
+        # etapa 8.3: el panorama de tiradas (con cápsula) y la cruz celta (página-herramienta)
+        "tiradas": ("/es/tiradas", 1000, 1300, True), "cruz-celta": ("/es/tiradas/cruz-celta", 1300, 1600, False),
     },
 }
 FIELDS = {"schema", "page_id", "lang", "url", "status", "title", "description", "h1", "lead", "capsule", "blocks",

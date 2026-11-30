@@ -4,9 +4,9 @@ import { allPagePaths, hreflangPair } from './routes';
 import { SERVICE_PAGE_IDS, TEXT_PAGES, filledPage, hiddenPaths, isHidden, openPagePath, pageTexts, textPage } from './textPages';
 
 describe('stage 5 text pages', () => {
-  it('are the 25 files of content/pages, one per address', () => {
-    expect(TEXT_PAGES).toHaveLength(25);
-    expect(new Set(TEXT_PAGES.map((p) => p.url)).size).toBe(25);
+  it('are the 29 files of content/pages, one per address', () => {
+    expect(TEXT_PAGES).toHaveLength(29); // stage 8.3: + spreads, celtic-cross, tiradas, cruz-celta
+    expect(new Set(TEXT_PAGES.map((p) => p.url)).size).toBe(29);
     expect(textPage('/cards').h1).toBe('Tarot card meanings: the whole deck, card by card');
     expect(textPage('/es/tiradas/3-cartas').lang).toBe('es');
     expect(() => textPage('/nope')).toThrow('/nope');

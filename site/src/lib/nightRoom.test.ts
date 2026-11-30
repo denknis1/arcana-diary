@@ -330,3 +330,15 @@ describe('yes/no on three cards (spec 4.5 §4)', () => {
     expect(cardVotes(run(flips(3), open(THREE)))).toEqual([null, null, null]);
   });
 });
+
+describe('the Celtic Cross (stage 8.3)', () => {
+  it('deals ten cards, says so, and turns them one by one', () => {
+    const cards = Array.from({ length: 10 }, (_, i) => ({ ...THREE.cards[0], card_id: `c${i}` }));
+    let s = run([{ type: 'open' }, { type: 'created', reading: { ...THREE, kind: 'celtic_cross', cards }, reducedMotion: false }]);
+    expect(statusKey(s)).toBe('dealtCeltic');
+    expect(timedSpread(s)).toBe(false);
+    s = run(flips(10), s);
+    expect(s.revealed).toBe(10);
+    expect(transitionEvents(run([{ type: 'open' }, { type: 'created', reading: { ...THREE, kind: 'celtic_cross', cards }, reducedMotion: false }, ...flips(9)]), s)).toContain('cards_revealed');
+  });
+});

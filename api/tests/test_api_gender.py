@@ -340,3 +340,81 @@ def test_a_yes_no_headline_is_rewritten_only_with_its_verdict(api, reply, shown)
     body = create(api, lang="es", kind="yes_no", question="¿Debo empezar el curso?")
     stream(api, body["id"])
     assert saved(api, body["id"])["answer"]["model"]["headline"] == shown
+
+
+# --- stage 8.3, owner decision 78: a rejected rewrite of a Celtic Cross section gets one more attempt ---
+
+CROSS_PARAGRAPH = "Esta carta te pide notar lo que te importa aquí y nombrarlo con calma y sin prisa. " * 4
+CROSS_GENDERED = CROSS_PARAGRAPH + "Hoy estás cansada de cargar con todo."
+CROSS_NEUTRAL = CROSS_PARAGRAPH + "Hoy te sientes sin energía para cargar con todo."
+CROSS_STILL_GENDERED = CROSS_PARAGRAPH + "Hoy estás agotada de cargar con todo."
+
+
+def cross_answer(card3: str = CROSS_GENDERED) -> FakeReply:
+    names = ["headline", *(f"card {i}" for i in range(1, 11)), "synthesis", "step"]
+    texts = {"headline": HEADLINE, "card 3": card3, "step": STEP}
+    return FakeReply(chunks=split_chunks("".join(f"[[{n}]]\n{texts.get(n, CROSS_PARAGRAPH)}\n" for n in names)))
+
+
+def three_answer() -> FakeReply:
+    one = "La carta pide mirar con calma lo que pasó y quedarte con lo que sirve."
+    text = (f"[[headline]]\n{HEADLINE}\n[[card 1]]\n{one}\n[[card 2]]\n{GENDERED}\n[[card 3]]\n{one}\n"
+            f"[[synthesis]]\nJuntas hablan de un paso tranquilo.\n[[step]]\n{STEP}\n")
+    return FakeReply(chunks=split_chunks(text))
+
+
+def test_a_rejected_rewrite_of_a_cross_section_gets_a_second_attempt(api):
+    api.reader.replies.append(cross_answer())
+    api.reader.json_replies.extend([{"text": CROSS_STILL_GENDERED}, {"text": CROSS_NEUTRAL}])
+    body = create(api, lang="es", kind="celtic_cross")
+    events = stream(api, body["id"])
+    calls = api.reader.json_calls()
+    assert len(calls) == 2 and calls[0]["messages"] == calls[1]["messages"]  # the same input, the original text
+    assert CROSS_GENDERED in calls[1]["messages"][0]["content"]
+    [replaced] = [d for e, d in events if e == "replace"]
+    assert replaced["reason"] == "gender" and replaced["sections"]["card3"] == CROSS_NEUTRAL
+    assert saved(api, body["id"])["answer"]["model"]["card3"] == CROSS_NEUTRAL
+    assert len(rewrite_rows(api)) == 2  # every call has its own llm_calls row
+
+
+def test_a_cross_section_rejected_twice_keeps_the_original_after_two_calls(api):
+    api.reader.replies.append(cross_answer())
+    api.reader.json_replies.extend([{"text": CROSS_STILL_GENDERED}, {"text": CROSS_STILL_GENDERED}])
+    body = create(api, lang="es", kind="celtic_cross")
+    stream(api, body["id"])
+    assert len(api.reader.json_calls()) == 2 and len(rewrite_rows(api)) == 2
+    assert saved(api, body["id"])["answer"]["model"]["card3"] == CROSS_GENDERED
+
+
+@pytest.mark.parametrize("reply", [ProviderTimeout("APITimeoutError"), ProviderError("APIConnectionError")])
+def test_a_failed_first_rewrite_of_a_cross_section_gets_no_second_attempt(api, reply):
+    api.reader.replies.append(cross_answer())
+    api.reader.json_replies.extend([reply, {"text": CROSS_NEUTRAL}])
+    body = create(api, lang="es", kind="celtic_cross")
+    stream(api, body["id"])
+    assert len(api.reader.json_calls()) == 1 and len(rewrite_rows(api)) == 1
+    assert saved(api, body["id"])["answer"]["model"]["card3"] == CROSS_GENDERED
+
+
+def test_a_rejected_rewrite_of_a_three_card_section_gets_no_second_attempt(api):
+    api.reader.replies.append(three_answer())
+    api.reader.json_replies.extend([{"text": GENDERED.replace("cansada", "agotada")}, {"text": NEUTRAL}])
+    body = create(api, lang="es", kind="three", question="¿Qué me conviene esta semana?")
+    stream(api, body["id"])
+    assert len(api.reader.json_calls()) == 1 and len(rewrite_rows(api)) == 1
+    assert saved(api, body["id"])["answer"]["model"]["card2"] == GENDERED
+
+
+def test_the_budget_is_checked_again_before_the_second_attempt(api, monkeypatch):
+    answers = iter([False, False])  # the reading and the first rewrite fit; the budget is spent before the second
+    monkeypatch.setattr(flow, "over_budget", lambda ctx: next(answers, True))
+    api.reader.replies.append(cross_answer())
+    api.reader.json_replies.extend([{"text": CROSS_STILL_GENDERED}, {"text": CROSS_NEUTRAL}])
+    body = create(api, lang="es", kind="celtic_cross")
+    stream(api, body["id"])
+    assert len(api.reader.json_calls()) == 1 and len(rewrite_rows(api)) == 1
+    assert saved(api, body["id"])["answer"]["model"]["card3"] == CROSS_GENDERED
+
+
+def test_the_attempts_per_kind():
+    assert [flow.reader_rewrite_attempts(k) for k in ("celtic_cross", "one", "three", "yes_no")] == [2, 1, 1, 1]

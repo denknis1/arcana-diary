@@ -41,6 +41,10 @@ VALID = [
     {"name": "summary_create", "lang": "es", "params": {}},
     {"name": "earlier_open", "tool": "love", "lang": "en", "params": {}},
     {"name": "earlier_signin_click", "tool": "love", "lang": "es", "params": {}},
+    # stage 8.3: the Celtic Cross page is a tool of its own, and its ten cards are revealed
+    {"name": "tool_view", "tool": "celtic_cross", "lang": "en", "params": {}},
+    {"name": "cards_revealed", "tool": "celtic_cross", "lang": "es", "params": {"cards_count": 10}},
+    {"name": "reading_shown", "tool": "celtic_cross", "lang": "en", "params": {"ms_from_draw": 41000}},
 ]
 
 INVALID = [
@@ -78,6 +82,9 @@ INVALID = [
     ({"name": "summary_create", "lang": "en", "params": {"month": "2026-11"}}, "params.month"),
     ({"name": "earlier_open", "tool": "love", "lang": "en", "params": {"reading": "abc"}}, "params.reading"),
     ({"name": "earlier_signin_click", "tool": "love", "lang": "en", "params": {"card": "major-18-moon"}}, "params.card"),
+    # stage 8.3: no other tool name, no other count
+    ({"name": "tool_view", "tool": "celtic", "lang": "en", "params": {}}, "tool"),
+    ({"name": "cards_revealed", "tool": "celtic_cross", "lang": "en", "params": {"cards_count": 9}}, "params.cards_count"),
     ({"name": "earlier_open", "lang": "en", "params": {}}, "tool"),
 ]
 
@@ -166,3 +173,22 @@ def test_the_funnel_query_of_the_readme_counts_the_steps(api):
         rows = conn.execute(sql, {"day_from": "2026-11-01", "day_to": "2026-12-31"}).fetchall()
     assert [(r["tool"], r["lang"], r["views"], r["draws"], r["shown"], r["saves"], float(r["shown_pct"])) for r in rows] == [
         ("home", "en", 2, 1, 1, 0, 100.0), ("home", "es", 0, 1, 0, 0, 0.0)]
+
+
+def test_before_011_a_celtic_cross_event_answers_503_not_500(api):
+    """Stage 8.3 final review: a database whose migration 011 has not run yet refuses tool 'celtic_cross' with its
+    old CHECK; the route answers 503 {"reason": "db"} like the readings route, never 500."""
+    old = "CHECK (tool IN ('home', 'one_card', 'yes_no', 'love', 'daily', 'three_cards'))"
+    new = "CHECK (tool IN ('home', 'one_card', 'yes_no', 'love', 'daily', 'three_cards', 'celtic_cross'))"
+    with api.db.connect() as conn:
+        conn.execute("ALTER TABLE events DROP CONSTRAINT events_tool_check")
+        conn.execute(f"ALTER TABLE events ADD CONSTRAINT events_tool_check {old}")
+    try:
+        response = api.client.post("/api/events", json={"name": "tool_view", "tool": "celtic_cross", "lang": "en",
+                                                        "params": {}})
+        assert (response.status_code, response.json()) == (503, {"reason": "db"})
+        assert rows(api) == []
+    finally:
+        with api.db.connect() as conn:
+            conn.execute("ALTER TABLE events DROP CONSTRAINT events_tool_check")
+            conn.execute(f"ALTER TABLE events ADD CONSTRAINT events_tool_check {new}")

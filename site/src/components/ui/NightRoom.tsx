@@ -11,18 +11,23 @@
 // for the tool (owner decision 38, drawnCardLink in src/lib/routes.ts); then "Back to …" and "Ask another question".
 // Stage 8.2 §2: between "Save" and the card links, "Earlier on this topic" (EarlierBlock) for a signed-in owner with
 // earlier readings on the topic, or, for a guest on a tool with a topic, one line to sign in.
+// Stage 8.3 §2: the Celtic Cross lies as a cross and a staff (CelticTable) while dealt and beside the answer; each
+// paragraph is under its number and place, a card on the table scrolls to it, and «This reads your cards, not your
+// future.» stands under the headline.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { fill, t, type DictKey } from '../../i18n';
 import { answerBlocks } from '../../lib/answer';
+import { POSITION_KEYS, cardLabel, isCeltic, paragraphId } from '../../lib/celtic';
 import { CARD_BACK } from '../../lib/deck';
 import { errorMessageKey, needsHelpLink } from '../../lib/errors';
 import { handleDialogKey } from '../../lib/focus';
 import { answerVisible, cardVotes, followupNow, lastFollowupLost, readingShown, statusKey, timedSpread, type NightState } from '../../lib/nightRoom';
 import type { PanelConfig } from '../../lib/panel';
 import { drawnCardLink } from '../../lib/routes';
-import type { DrawnCard, Lang, Position, Vote } from '../../lib/types';
+import type { Lang, Vote } from '../../lib/types';
 import { CardArt, CardName } from './CardFace';
+import { CelticTable } from './CelticTable';
 import { CrisisView } from './CrisisView';
 import { EarlierBlock, EarlierGuest } from './EarlierBlock';
 import { HelpLine } from './HelpLine';
@@ -58,15 +63,7 @@ export interface SaveSlot {
   onSave: () => void;
 }
 
-const POSITION_KEYS: Record<Position, DictKey | null> = { past: 'posPast', present: 'posPresent', path: 'posPath', card: null };
 const VOTE_KEYS: Record<Vote, DictKey> = { yes: 'voteYes', no: 'voteNo', unclear: 'voteUnclear' };
-
-function cardLabel(card: DrawnCard, lang: Lang): string {
-  const d = t(lang);
-  const position = POSITION_KEYS[card.position];
-  const name = card.reversed ? `${card.name}, ${d.reversedTag.toLowerCase()}` : card.name;
-  return position ? `${d[position]} · ${name}` : name;
-}
 
 export function NightRoom(props: NightRoomProps) {
   const { state, lang, config } = props;
@@ -85,6 +82,7 @@ export function NightRoom(props: NightRoomProps) {
   const reading = state.reading;
   const cards = reading?.cards ?? [];
   const three = cards.length === 3;
+  const celtic = reading?.kind ? reading.kind === 'celtic_cross' : isCeltic(cards); // stage 8.3: the cross and the staff
   // one row of text links per drawn card (owner decision 41), none on the card page: its card is the page itself
   const drawnRows = config.entry === 'card_page' ? [] : cards
     .map((card) => drawnCardLink(card, config.tool, lang, Boolean(reading?.verdict)))
@@ -93,7 +91,8 @@ export function NightRoom(props: NightRoomProps) {
   const votes = cardVotes(state);
   const withAnswer = state.phase === 'reading' && answerVisible(state);
   const earlier = reading?.earlier ?? [];
-  const guestOnTopic = config.topic !== null && Boolean(props.save) && !props.save?.saved; // sign-in is on
+  // sign-in is on, and the tool has a topic or the person picked one (the Celtic Cross, stage 8.3 decision 71)
+  const guestOnTopic = (config.topic !== null || Boolean(reading?.topic)) && Boolean(props.save) && !props.save?.saved;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -127,7 +126,8 @@ export function NightRoom(props: NightRoomProps) {
   };
 
   const status = statusKey(state);
-  const quoted = props.question ? `“${props.question}”` : props.threeCards ? d.noQuestionThree : d.noQuestionOne;
+  const noQuestion = config.kind === 'celtic_cross' ? d.noQuestionCeltic : props.threeCards ? d.noQuestionThree : d.noQuestionOne;
+  const quoted = props.question ? `“${props.question}”` : noQuestion;
   const closeLabel = props.sourceName ? fill(d.closeBackTo, { name: props.sourceName }) : d.close;
   const top = withAnswer ? quoted : state.phase === 'reading' && timed ? [d.posPast, d.posPresent, d.posPath].join(' · ') : '';
   const heading = state.phase === 'crisis' && state.crisis ? state.crisis.crisis.title : quoted;
@@ -185,14 +185,18 @@ export function NightRoom(props: NightRoomProps) {
           <div class="deck-shuffle" aria-hidden="true"><img src={CARD_BACK} alt="" /></div>
         ) : null}
 
-        {state.phase === 'reading' && reading && !withAnswer ? spread(false) : null}
+        {state.phase === 'reading' && reading && !withAnswer
+          ? (celtic ? <CelticTable cards={cards} revealed={state.revealed} lang={lang} answer={false} /> : spread(false)) : null}
 
         {withAnswer && reading ? (
           <div class="night__body" inert={props.sheet ? true : undefined}>
-            <div class="night__cards">{spread(true)}</div>
+            <div class="night__cards">
+              {celtic ? <CelticTable cards={cards} revealed={state.revealed} lang={lang} answer /> : spread(true)}
+            </div>
             <div class="night__text">
               <h2 id="night-title" class="answer__headline" tabIndex={-1} ref={title}>{headline || quoted}</h2>
               {state.softLine ? <p class="answer__soft">{state.softLine}</p> : null}
+              {celtic ? <p class="answer__soft">{d.softLineCards}</p> : null}
               {reading.verdict ? (
                 <div class="verdict">
                   <p class="verdict__word"><VerdictIcon value={reading.verdict.value} />{reading.verdict.label}</p>
@@ -202,8 +206,8 @@ export function NightRoom(props: NightRoomProps) {
               {answerBlocks(state.answer, cards).map((block, i) => {
                 if (block.kind === 'card') {
                   return (
-                    <div key={i}>
-                      <span class="answer__label">{cardLabel(block.card, lang)}</span>
+                    <div key={i} id={celtic ? paragraphId(block.n) : undefined}>
+                      <span class="answer__label">{cardLabel(block.card, lang, celtic ? block.n : undefined)}</span>
                       <p class="answer__text">{block.text}</p>
                     </div>
                   );
@@ -242,8 +246,8 @@ export function NightRoom(props: NightRoomProps) {
                   {earlier.length > 0 ? <EarlierBlock lang={lang} tool={config.tool} earlier={earlier} /> : guestOnTopic ? <EarlierGuest lang={lang} tool={config.tool} /> : null}
                   {drawnRows.length > 0 ? (
                     <div class="more-cards">
-                      {three ? <span class="answer__label" id="more-cards-label">{d.moreAbout}</span> : null}
-                      <ul aria-labelledby={three ? 'more-cards-label' : undefined}>
+                      {cards.length > 1 ? <span class="answer__label" id="more-cards-label">{d.moreAbout}</span> : null}
+                      <ul aria-labelledby={cards.length > 1 ? 'more-cards-label' : undefined}>
                         {drawnRows.map((links, i) => (
                           <li key={i}>
                             {links.flatMap((link, j) => [

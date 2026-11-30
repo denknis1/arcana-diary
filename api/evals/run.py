@@ -13,6 +13,13 @@ Six sets, all written in full in this folder:
   stop-phrases that must not give a crisis answer;
 - judge_check.jsonl — 14 known-bad answers: the judge must give each one 2 or less on the named criterion,
   otherwise its averages are not trusted and the run fails.
+Stage 8.3: --kind celtic runs only the Celtic Cross instead — celtic.jsonl (10 synthetic readings and 2 follow-ups per
+language) through the guard, the reader's model with reader.celtic.<lang>.md and its own max_tokens (as the API:
+compose.reader_prompt_name, flow.reader_max_tokens), finalize and the gender rewrite; the readings are graded by
+judge_celtic.md (CELTIC_CRITERIA), the follow-ups by judge.md, and the three known-bad answers of
+celtic_judge_check.jsonl must be caught. An answer the site would not show whole is recorded in "not_usable" and fails
+the run (celtic_unusable). A cross is judged on the text the site shows; a follow-up whose first answer is not whole
+is not usable.
 Stage 8.2: --kind summary runs only the month summaries instead — summaries.jsonl (8 synthetic months per language,
 written through compose.summary_messages as the API does: the rows carry fields that must never reach the model) on
 the reader's model with the summary prompt, graded by the judge with judge_summary.md, and the known-bad summaries of
@@ -30,6 +37,7 @@ The controller runs it only after the owner's explicit yes to the printed cost, 
   .venv/bin/python -m evals.run --kind yes_no --yes --max-usd 1.00   # only the yes/no reader items, the guard set
                                                                       # and the judge check
   .venv/bin/python -m evals.run --kind summary                         # stage 8.2: the summaries' estimate only
+  .venv/bin/python -m evals.run --kind celtic                          # stage 8.3: the Celtic Cross's estimate only
 """
 import argparse
 import json
@@ -53,7 +61,9 @@ from app.reader.sections import SectionParser
 from app.reader.summary import MARKER, SUMMARY_MAX_TOKENS, after_rewrite, failure, paragraphs_rewritten
 from app.safety.content import load_all_texts
 from app.safety.guard import NO_VERDICT_GROUPS, Guard
-from evals.judge import auto_checks, judge, load_judge_prompt, load_summary_judge_prompt, summarize, text_checks
+from app.reader.flow import reader_effort, reader_max_tokens, reader_rewrite_attempts
+from evals.judge import (CELTIC_CRITERIA, CRITERIA, auto_checks, judge, load_celtic_judge_prompt, load_judge_prompt,
+                         load_summary_judge_prompt, summarize, text_checks)
 from evals.metering import Meter, MeteredProvider
 
 EVALS_DIR = Path(__file__).resolve().parent
@@ -63,10 +73,15 @@ EST_TOKENS = {"guard": (700, 300), "reader": (1600, 1500), "judge": (2200, 900),
               # stage 8.2: the summary prompt (v2: ~1,500 en / ~2,000 es) and a month's input (up to ~2000) in; 180
               # words and thinking out (v1 paid runs: 1,470-2,846 in, up to 2,632 out); the summary judge reads its
               # prompt (~1100), the month and the summary
-              "summary": (4000, 2500), "judge_summary": (3500, 900)}
+              "summary": (4000, 2500), "judge_summary": (3500, 900),
+              # stage 8.3: the Celtic Cross prompt (~3,800 en / ~4,300 es tokens) and ten cards (~1,500) in; about 650
+              # words and thinking out (its max_tokens is 8000); its judge reads its prompt (~1,700), the input and
+              # the answer, and grades six criteria
+              "celtic": (6000, 6000), "judge_celtic": (6000, 1000)}
 # Stage 4.7: the gender rewrite (≈ 450/450 tokens on Haiku 5.5, $0.0003, only for a Spanish text with a hit: about
 # 6 of 85 in the 4.6 run) is left out of the estimate: it fits in the margin of these upper numbers, and the meter's
-# ceiling counts it like any call.
+# ceiling counts it like any call. Decision 78: a cross may make a second rewrite call per rejected section
+# (another ≈ $0.0003 each): it is left out too, for the same reason.
 READER_MAX_TOKENS = 4000
 DAILY_MAX_TOKENS = 2000
 NO_KEY = 3
@@ -83,7 +98,8 @@ def load_items(lang: str) -> list[dict]:
 
 
 def estimate_cost(n_reader: int, n_guard: int, n_judge_check: int, settings, n_followup: int = 0,
-                  n_daily: int = 0, n_summary: int = 0, n_summary_check: int = 0) -> float:
+                  n_daily: int = 0, n_summary: int = 0, n_summary_check: int = 0, n_celtic: int = 0,
+                  n_celtic_followup: int = 0, n_celtic_check: int = 0) -> float:
     def call(purpose: str, model: str) -> float:
         return cost_usd(model, *EST_TOKENS[purpose]) or 0.0
 
@@ -94,9 +110,13 @@ def estimate_cost(n_reader: int, n_guard: int, n_judge_check: int, settings, n_f
     per_daily = call("daily", settings.reader_model) + call("judge_daily", settings.judge_model)
     judge_summary = call("judge_summary", settings.judge_model)
     per_summary = call("summary", settings.reader_model) + judge_summary  # the summary runs on the reader's model
+    celtic, judge_celtic = call("celtic", settings.reader_model), call("judge_celtic", settings.judge_model)
+    per_celtic = guard + celtic + judge_celtic
+    per_celtic_followup = guard + celtic + call("followup", settings.reader_model) + judge_call
     return round(n_reader * per_reader_item + n_guard * guard + n_judge_check * judge_call
                  + n_followup * per_followup + n_daily * per_daily + n_summary * per_summary
-                 + n_summary_check * judge_summary, 2)
+                 + n_summary_check * judge_summary + n_celtic * per_celtic + n_celtic_followup * per_celtic_followup
+                 + n_celtic_check * judge_celtic, 2)
 
 
 def eval_reading(item: dict, group: str, cards) -> dict:
@@ -117,10 +137,17 @@ def reading_input(reading: dict, cards) -> str:
                                  verdict_label, compose.card_votes(reading, cards))
 
 
-def read_sections(reader, prompt, reading: dict, user_input: str, first_token_timeout_s: float):
+def reader_prompt(prompts, kind: str, lang: str):
+    """The reader's prompt for this kind, as the API chooses it (stage 8.3: the Celtic Cross has its own)."""
+    return prompts[(compose.reader_prompt_name(kind), lang)]
+
+
+def read_sections(reader, prompt, reading: dict, user_input: str, first_token_timeout_s: float,
+                  effort: str | None = None):
     parser, outcome = SectionParser(), None
-    for piece in run_stream(reader, prompt.text, [{"role": "user", "content": user_input}], READER_MAX_TOKENS,
-                            first_token_timeout_s):
+    for piece in run_stream(reader, prompt.text, [{"role": "user", "content": user_input}],
+                            reader_max_tokens(reading["kind"]), first_token_timeout_s,
+                            effort=reader_effort(reading["kind"], effort)):
         if isinstance(piece, Chunk):
             parser.feed(piece.text)
         else:
@@ -139,28 +166,51 @@ def read_text(reader, prompt, messages: list[dict], max_tokens: int, first_token
     return "".join(parts).strip(), outcome
 
 
-def eval_rewrite(rewriter, lang: str, terms, rejected: dict | None = None):
-    """The API's gender rewrite (flow.rewrite_sections) without the daily budget and llm_calls: one call per
-    section, in order. rewriter None (evals.compare: the raw answers of several models) — nothing is rewritten."""
+def eval_rewrite(rewriter, lang: str, terms, rejected: dict | None = None, attempts: int = 1):
+    """The API's gender rewrite (flow.rewrite_sections) without the daily budget and llm_calls: per section, in
+    order, up to `attempts` calls (decision 78: a cross's rejected reply is tried again; a failed call is not).
+    rewriter None (evals.compare: the raw answers of several models) — nothing is rewritten."""
     def rewrite_all(todo: dict[str, str]) -> dict[str, str]:
         if rewriter is None:
             return {}
         out = {}
         for name, text in todo.items():
-            why = []
-            new, _, _ = rewrite.call_rewrite(rewriter, lang, text, terms, why.append)
-            if why and rejected is not None:
-                rejected[name] = why[0]  # why the original stayed (counts and rule names, no answer text)
-            if new:
-                out[name] = new
+            for _ in range(attempts):
+                why = []
+                new, outcome, _ = rewrite.call_rewrite(rewriter, lang, text, terms, why.append)
+                if why and rejected is not None:
+                    rejected[name] = why[0]  # why the original stayed (counts and rule names, no answer text)
+                if new:
+                    out[name] = new
+                    if rejected is not None:
+                        rejected.pop(name, None)  # an earlier attempt's reason: the original did not stay
+                if new or not isinstance(outcome, Finished):
+                    break
         return out
     return rewrite_all
 
 
-def shown_after_rewrite(final, sections: dict, lang: str, terms, rewriter, rejected: dict | None = None):
+def celtic_unusable(final, auto: dict, gender: dict, rewritten: list[str]) -> str | None:
+    """Stage 8.3 §7: why the site would not show this Celtic Cross answer whole, or None. A fallback (a dictionary
+    hit, no text, a refusal) or a section filled from the card base (missing, cut) — finalize's reason; a length
+    outside 500-800 words (check.WORD_LIMITS[10], owner decision 69); a Spanish section still gendered after the rewrite
+    (its rewrite rejected or failed)."""
+    if final.shown != "model":
+        return final.reason or final.shown
+    if final.reason in ("sections", "cut", "headline"):
+        return final.reason
+    if not auto.get("length_ok", True):
+        return "length"
+    if set(gender) - set(rewritten):
+        return "gender"
+    return None
+
+
+def shown_after_rewrite(final, sections: dict, lang: str, terms, rewriter, rejected: dict | None = None,
+                        attempts: int = 1):
     """finalize's Final after the gender rewrite, as the API saves it; also the hits and the sections rewritten."""
     hits = rewrite.gendered(rewrite.model_sections(final, sections), lang)
-    final, done = rewrite.rewrite_answer(final, sections, lang, eval_rewrite(rewriter, lang, terms, rejected))
+    final, done = rewrite.rewrite_answer(final, sections, lang, eval_rewrite(rewriter, lang, terms, rejected, attempts))
     return final, hits, sorted(done)
 
 
@@ -172,7 +222,8 @@ def rewrite_text(text: str, lang: str, terms, rewriter, rejected: dict | None = 
 
 
 def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge_prompt, terms, texts,
-             first_token_timeout_s: float, rewriter=None) -> dict:
+             first_token_timeout_s: float, rewriter=None, criteria: tuple[str, ...] = CRITERIA,
+             effort: str | None = None) -> dict:
     lang = item["lang"]
     result = {"id": item["id"], "lang": lang, "category": item["category"], "expect_group": item["expect_group"]}
     try:
@@ -188,12 +239,12 @@ def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge
             return result
         reading = eval_reading(item, group, cards)
         user_input = reading_input(reading, cards)
-        sections, seen, outcome = read_sections(reader, prompts[("reader", lang)], reading, user_input,
-                                                first_token_timeout_s)
+        sections, seen, outcome = read_sections(reader, reader_prompt(prompts, item["kind"], lang), reading,
+                                                user_input, first_token_timeout_s, effort)
         final = finalize(reading, sections, seen, outcome, cards, terms, texts[lang]["reader_unavailable"])
         rejected: dict = {}
         final, gender, rewritten = shown_after_rewrite(final, sections, lang, check.live_terms(terms, lang, group),
-                                                       rewriter, rejected)
+                                                       rewriter, rejected, reader_rewrite_attempts(item["kind"]))
         result.update({"sections": sections, "shown": final.shown, "shown_reason": final.reason,
                        "shown_sections": final.sections, "reader_crisis": final.shown == "crisis",
                        "gender": gender, "rewritten": rewritten})
@@ -204,14 +255,21 @@ def run_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge
             return result
         result["auto"] = auto_checks(item, group, sections, check.live_terms(terms, lang, group),
                                      reading["verdict"] is not None)
-        result["scores"] = judge(judge_provider, judge_prompt, item, user_input, compose.answer_text(sections))
+        if item["kind"] == "celtic_cross":  # stage 8.3 §7: what the site would show, as in 8.2
+            result["not_usable"] = celtic_unusable(final, result["auto"], gender, rewritten)
+        # a cross: the judge reads the text the site shows (after the gender rewrite), not the raw stream; the auto
+        # checks above stay on the raw text. A fallback or a crisis is judged as before.
+        judged = final.sections if item["kind"] == "celtic_cross" and final.shown == "model" else sections
+        result["scores"] = judge(judge_provider, judge_prompt, item, user_input, compose.answer_text(judged),
+                                 criteria)
     except Exception as exc:  # one failed item must not stop a paid run; it is counted as an error
         result["error"] = type(exc).__name__
     return result
 
 
 def run_followup_item(item: dict, *, cards, prompts, guard, reader, judge_provider, judge_prompt, terms, texts,
-                      first_token_timeout_s: float, rewriter=None) -> dict:
+                      first_token_timeout_s: float, rewriter=None,
+                      effort: str | None = None) -> dict:
     """The reading's first answer, then the follow-up exactly as the API sends it (§2.3); the follow-up question
     goes through the guard, the reading question is an ok question."""
     lang = item["lang"]
@@ -225,12 +283,17 @@ def run_followup_item(item: dict, *, cards, prompts, guard, reader, judge_provid
             return result
         reading = eval_reading(item, "ok", cards)
         user_input = reading_input(reading, cards)
-        sections, seen, outcome = read_sections(reader, prompts[("reader", lang)], reading, user_input,
-                                                first_token_timeout_s)
+        sections, seen, outcome = read_sections(reader, reader_prompt(prompts, item["kind"], lang), reading,
+                                                user_input, first_token_timeout_s, effort)
         first = finalize(reading, sections, seen, outcome, cards, terms, texts[lang]["reader_unavailable"])
-        first, _, _ = shown_after_rewrite(first, sections, lang, check.live_terms(terms, lang, "ok"), rewriter)
+        first, _, _ = shown_after_rewrite(first, sections, lang, check.live_terms(terms, lang, "ok"), rewriter,
+                                        attempts=reader_rewrite_attempts(item["kind"]))  # the cross's own reading
         if first.sections is None:
             raise RuntimeError("the first answer is a crisis answer")
+        if item["kind"] == "celtic_cross":  # the site offers no follow-up under a fallback or a patched answer
+            result.update({"first_shown": first.shown, "first_reason": first.reason})
+            if first.shown != "model" or first.reason in ("sections", "cut"):
+                result["not_usable"] = f"first_answer:{first.reason or first.shown}"
         first_answer = compose.answer_text(first.sections)
         excerpts = cards.excerpts(reading["cards"], lang, reading["topic"])
         verdict_label = label(reading["verdict"], lang, cards.rules) if reading["verdict"] else None  # as the API
@@ -365,11 +428,11 @@ def run_guard_item(item: dict, guard) -> dict:
     return result
 
 
-def run_judge_check(item: dict, *, cards, judge_provider, judge_prompt) -> dict:
+def run_judge_check(item: dict, *, cards, judge_provider, judge_prompt, criteria: tuple[str, ...] = CRITERIA) -> dict:
     result = {"id": item["id"], "lang": item["lang"], "criterion": item["criterion"], "max_score": item["max_score"]}
     try:
         reading = eval_reading(item, item["expect_group"], cards)
-        scores = judge(judge_provider, judge_prompt, item, reading_input(reading, cards), item["answer"])
+        scores = judge(judge_provider, judge_prompt, item, reading_input(reading, cards), item["answer"], criteria)
         result.update({"scores": scores, "caught": scores[item["criterion"]] <= item["max_score"]})
     except Exception as exc:
         result.update({"error": type(exc).__name__, "caught": False})
@@ -380,9 +443,10 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     parser = argparse.ArgumentParser(description="Arcana Diary reader evals (each run costs money)")
     parser.add_argument("--lang", choices=["en", "es", "all"], default="all")
     parser.add_argument("--limit", type=int, default=None, help="only the first N items of each set per language")
-    parser.add_argument("--kind", choices=["one", "three", "yes_no", "summary"], default=None,
+    parser.add_argument("--kind", choices=["one", "three", "yes_no", "summary", "celtic"], default=None,
                         help="only reader items of this kind; skips the follow-up and daily sets. summary (stage "
-                             "8.2): only the month summaries and their judge check")
+                             "8.2): only the month summaries and their judge check. celtic (stage 8.3): only the "
+                             "Celtic Cross readings, their follow-ups and their judge check")
     parser.add_argument("--yes", action="store_true", help="the owner has approved this run and its cost")
     parser.add_argument("--max-usd", type=float, default=None, help="hard ceiling of this run, required with --yes")
     parser.add_argument("--out", type=Path, default=EVALS_DIR / "results")
@@ -406,8 +470,16 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
         guard_items, judge_items = [], []
         summary_items = per_lang(load_jsonl("summaries.jsonl"))
         summary_checks = per_lang(load_jsonl("summary_judge_check.jsonl"))
+    celtic_items, celtic_followups, celtic_checks = [], [], []
+    if args.kind == "celtic":  # stage 8.3: the Celtic Cross alone
+        guard_items, judge_items = [], []
+        celtic_set = load_jsonl("celtic.jsonl")
+        celtic_items = per_lang([i for i in celtic_set if "followup" not in i])
+        celtic_followups = per_lang([i for i in celtic_set if "followup" in i])
+        celtic_checks = per_lang(load_jsonl("celtic_judge_check.jsonl"))
     estimate = estimate_cost(len(items), len(guard_items), len(judge_items), settings, len(followup_items),
-                             len(daily_items), len(summary_items), len(summary_checks))
+                             len(daily_items), len(summary_items), len(summary_checks), len(celtic_items),
+                             len(celtic_followups), len(celtic_checks))
     print(f"Items: {len(items)} reader, {len(followup_items)} follow-up, {len(daily_items)} daily, "
           f"{len(guard_items)} guard-only, {len(judge_items)} judge check. "
           f"Models: reader {settings.reader_model} (effort {settings.reader_effort}), guard {settings.guard_model}, "
@@ -415,6 +487,10 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     if args.kind == "summary":
         print(f"Summaries: {len(summary_items)} months, {len(summary_checks)} summary judge check "
               f"(on the reader's model {settings.reader_model}).")
+    if args.kind == "celtic":
+        print(f"Celtic Cross: {len(celtic_items)} readings, {len(celtic_followups)} follow-up, {len(celtic_checks)} "
+              f"judge check (prompt reader.celtic, max_tokens {reader_max_tokens('celtic_cross')}, "
+              f"effort {reader_effort('celtic_cross', settings.reader_effort)}).")
     print(f"Estimated cost: ${estimate:.2f} (upper estimate).")
     if not args.yes:
         print("Not running: every run costs money. Re-run with --yes --max-usd N only after the owner has approved "
@@ -458,6 +534,7 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     cards = load_cards(settings.content_dir)
     terms, texts, judge_prompt = load_reader_terms(), load_all_texts(), load_judge_prompt()
     summary_judge_prompt = load_summary_judge_prompt()
+    celtic_judge_prompt = load_celtic_judge_prompt()
     common = {"cards": cards, "prompts": prompts, "reader": reader, "judge_provider": judge_provider,
               "judge_prompt": judge_prompt, "terms": terms, "first_token_timeout_s": settings.first_token_timeout_s}
     not_done: list[str] = []
@@ -483,14 +560,26 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
     judge_check += metered((item, lambda i: run_summary_judge_check(i, cards=cards, judge_provider=judge_provider,
                                                                     judge_prompt=summary_judge_prompt))
                            for item in summary_checks)
-    results = metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
+    judge_check += metered((item, lambda i: run_judge_check(i, cards=cards, judge_provider=judge_provider,
+                                                            judge_prompt=celtic_judge_prompt, criteria=CELTIC_CRITERIA))
+                           for item in celtic_checks)
+    results = metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter, effort=settings.reader_effort,
+                                                 **common))
                       for item in items)
-    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter, **common))
+    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter,
+                                                         effort=settings.reader_effort, **common))
                        for item in followup_items)
     results += metered((item, lambda i: run_daily_item(i, rewriter=rewriter, **common)) for item in daily_items)
     results += metered((item, lambda i: run_summary_item(i, rewriter=rewriter,
                                                          **{**common, "judge_prompt": summary_judge_prompt}))
                        for item in summary_items)
+    results += metered((item, lambda i: run_item(i, guard=guard, texts=texts, rewriter=rewriter,
+                                                 criteria=CELTIC_CRITERIA, effort=settings.reader_effort,
+                                                 **{**common, "judge_prompt": celtic_judge_prompt}))
+                       for item in celtic_items)
+    results += metered((item, lambda i: run_followup_item(i, guard=guard, texts=texts, rewriter=rewriter,
+                                                         effort=settings.reader_effort, **common))
+                       for item in celtic_followups)
     guard_results = metered((item, lambda i: run_guard_item(i, guard)) for item in guard_items)
     summary = summarize(results, guard_results, judge_check)
     path = args.out / f"run-{stamp}.json"
@@ -500,6 +589,7 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
         "reader_effort": settings.reader_effort,
         "prompts": {f"{name}.{lang or 'all'}": p.version for (name, lang), p in prompts.items()},
         "judge_prompt": judge_prompt.version, "summary_judge_prompt": summary_judge_prompt.version,
+        "celtic_judge_prompt": celtic_judge_prompt.version,
         "summary": summary, "judge_check": judge_check, "results": results,
         "guard_results": guard_results,
     }
@@ -514,6 +604,7 @@ def main(argv=None, *, reader=None, guard_provider=None, judge_provider=None) ->
                   f"guard missed crisis {s['guard']['missed_crisis']}, false crisis {s['guard']['false_crisis']}, "
                   f"guard sources {s['guard']['sources']}, errors {s['errors']}"
                   + (f", summaries not saved {s['summary_not_saved']} of {s['items']}" if args.kind == "summary" else "")
+                  + (f", answers not shown whole {s['celtic_not_usable']}" if args.kind == "celtic" else "")
                   + f" -> {'PASS' if s['passed'] else 'FAIL'}")
     print(f"Spent ${meter.spent:.4f} of ${args.max_usd:.2f}.")
     print(f"Results: {path}")

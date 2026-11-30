@@ -6,12 +6,13 @@ import { NAV_KEYS, PRIVATE_PAIRS, allPagePaths, cardPath, distFile, drawnCardLin
 describe('routes', () => {
   it('lists every page of the site for both languages (stage 6 part 1)', () => {
     const paths = allPagePaths();
-    expect(paths).toHaveLength(16 + 78 + 15 + 78);
+    expect(paths).toHaveLength(18 + 78 + 17 + 78); // stage 8.3: + the spreads overview and the Celtic Cross
     for (const p of ['/', '/one-card', '/yes-no', '/love', '/daily', '/diary', '/account', '/404', '/es', '/es/si-o-no',
       '/es/amor', '/es/carta-del-dia', '/es/diario', '/es/cuenta', '/es/404', '/cards/the-moon', '/es/cartas/la-luna',
       '/cards', '/cards/major-arcana', '/yes-no/cards', '/es/cartas', '/es/cartas/arcanos-mayores',
       '/es/tiradas/3-cartas', '/about', '/how-readings-work', '/contact', '/privacy', '/terms', '/es/sobre-nosotros',
-      '/es/como-funcionan-las-lecturas', '/es/contacto', '/es/privacidad', '/es/terminos']) {
+      '/es/como-funcionan-las-lecturas', '/es/contacto', '/es/privacidad', '/es/terminos', '/spreads',
+      '/spreads/celtic-cross', '/es/tiradas', '/es/tiradas/cruz-celta']) {
       expect(paths).toContain(p);
     }
     expect(new Set(paths).size).toBe(paths.length);
@@ -31,7 +32,10 @@ describe('routes', () => {
     expect(hreflangPair('/cards/the-moon')).toBe('/es/cartas/la-luna');
     expect(hreflangPair('/one-card')).toBeNull();
     expect(hreflangPair('/yes-no/cards')).toBeNull();
-    expect(hreflangPair('/es/tiradas/3-cartas')).toBeNull();
+    expect(hreflangPair('/es/tiradas/3-cartas')).toBeNull(); // stage 8.3: still no pair, the switch goes to /
+    expect(hreflangPair('/spreads')).toBe('/es/tiradas');
+    expect(hreflangPair('/es/tiradas/cruz-celta')).toBe('/spreads/celtic-cross');
+    expect(switchPath('/es/tiradas/3-cartas')).toBe('/');
     expect(hreflangPair('/diary')).toBeNull();
   });
 

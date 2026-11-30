@@ -242,8 +242,8 @@ card-feelings:pentacles-11-page,card-context,en,EN-098,/cards/page-of-pentacles/
 card-feelings:pentacles-12-knight,card-context,en,EN-098,/cards/knight-of-pentacles/feelings,V1.1,planned,no,/es/cartas/caballero-de-oros
 card-feelings:pentacles-13-queen,card-context,en,EN-098,/cards/queen-of-pentacles/feelings,V1.1,planned,no,/es/cartas/reina-de-oros
 card-feelings:pentacles-14-king,card-context,en,EN-098,/cards/king-of-pentacles/feelings,V1.1,planned,no,/es/cartas/rey-de-oros
-spread:index,spreads,en,EN-100,/spreads,V1.1,planned,no,/es/tiradas
-spread:celtic-cross,spreads,en,EN-101,/spreads/celtic-cross,V1.1,planned,no,/es/tiradas/cruz-celta
+spread:index,spreads,en,EN-100,/spreads,запуск,planned,no,/es/tiradas
+spread:celtic-cross,spreads,en,EN-101,/spreads/celtic-cross,запуск,planned,no,/es/tiradas/cruz-celta
 spread:three-card,spreads,en,EN-102,/spreads/three-card,V1.1,planned,no,/es/tiradas/3-cartas
 spread:guidance,spreads,en,EN-103,/spreads/guidance,V1.1,planned,no,/es/tiradas
 tool:birth-card,birth-card,en,EN-104,/birth-card,V1.1,planned,no,/es/arcano-de-nacimiento
@@ -349,8 +349,8 @@ card:pentacles-12-knight,cards,es,ES-088,/es/cartas/caballero-de-oros,запус
 card:pentacles-13-queen,cards,es,ES-089,/es/cartas/reina-de-oros,запуск,planned,no,/cards/queen-of-pentacles
 card:pentacles-14-king,cards,es,ES-090,/es/cartas/rey-de-oros,запуск,planned,no,/cards/king-of-pentacles
 hub:major-arcana,cards,es,ES-091,/es/cartas/arcanos-mayores,запуск,planned,no,/cards/major-arcana
-spread:index,spreads,es,ES-097,/es/tiradas,V1.1,planned,no,/spreads
-spread:celtic-cross,spreads,es,ES-098,/es/tiradas/cruz-celta,V1.1,planned,no,/spreads/celtic-cross
+spread:index,spreads,es,ES-097,/es/tiradas,запуск,planned,no,/spreads
+spread:celtic-cross,spreads,es,ES-098,/es/tiradas/cruz-celta,запуск,planned,no,/spreads/celtic-cross
 spread:three-card,spreads,es,ES-099,/es/tiradas/3-cartas,запуск,planned,no,/
 tool:birth-card,birth-card,es,ES-100,/es/arcano-de-nacimiento,V1.1,planned,no,/birth-card
 page:about,service,es,ES-108,/es/sobre-nosotros,запуск,planned,no,/about

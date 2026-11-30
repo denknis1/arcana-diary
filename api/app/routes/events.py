@@ -4,12 +4,14 @@ EVENTS_PER_MINUTE requests a minute from one address, or more than EVENTS_GLOBAL
 (a flood from many addresses) → 429 {"reason": "rate"}, nothing stored."""
 from typing import Any, Literal
 
+import psycopg
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from app import events, limits
 from app.config import EVENTS_GLOBAL_PER_MINUTE, EVENTS_PER_MINUTE
 from app.context import get_ctx
+from app.db import DatabaseUnavailable
 from app.routes.common import respond
 
 router = APIRouter(prefix="/api")
@@ -36,6 +38,9 @@ def post_event(body: EventIn, request: Request):
         events.check_event(body.name, body.tool, body.params)
     except events.InvalidEvent as exc:
         return respond(422, {"reason": "invalid", "fields": [exc.field]})
-    with ctx.db.connect() as conn:
-        events.record_event(conn, body.name, body.tool, body.lang, body.params, now)
+    try:
+        with ctx.db.connect() as conn:
+            events.record_event(conn, body.name, body.tool, body.lang, body.params, now)
+    except psycopg.errors.CheckViolation as exc:  # migration 011 has not run yet: tool 'celtic_cross' is unknown to it
+        raise DatabaseUnavailable("an events CHECK failed: migration 011 has not run yet") from exc
     return Response(status_code=204)

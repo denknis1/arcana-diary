@@ -34,7 +34,10 @@ const formats = [
   { href: pagePath('yes_no', lang), name: d.fmtYesNo, hint: d.fmtYesNoHint },
   { href: pagePath('love', lang), name: d.fmtLove, hint: d.fmtLoveHint },
   ...(lang === 'es' ? [{ href: pagePath('three_cards', lang), name: d.fmtThree, hint: d.fmtThreeHint }] : []),
+  // stage 8.3: the Celtic Cross (L-EN-33, L-ES-27) and the spreads overview (L-EN-27, L-ES-22); the menu is unchanged
+  { href: pagePath('celtic_cross', lang), name: d.fmtCeltic, hint: d.fmtCelticHint },
   { href: pagePath('cards', lang), name: d.fmtCards, hint: d.fmtCardsHint },
+  { href: pagePath('spreads', lang), name: d.fmtSpreads, hint: d.fmtSpreadsHint },
 ];
 const faces = ['major-18-moon', 'major-19-sun', 'major-16-tower'].map((id) => cardById(id)!);
 ---

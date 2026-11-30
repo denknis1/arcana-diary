@@ -172,8 +172,7 @@ export const en = {
   plusTitle: "You've used today's free readings",
   plusLead: 'You can draw again tomorrow, and your Card of the Day is always free.',
   plusGives: 'What Plus gives you',
-  plusBenefit1: 'Unlimited readings, any day',
-  plusBenefit2: 'Longer spreads, like the Celtic Cross',
+  plusBenefit1: 'Unlimited readings, the Celtic Cross too', // stage 8.3, owner decision 70: one benefit, not two
   plusBenefit3: 'Your whole diary, with no limit',
   plusEmailLabel: "Your e-mail — we'll write once, when Plus opens",
   plusEmailPlaceholder: 'e.g. you@example.com',
@@ -374,6 +373,7 @@ export const en = {
   summaryTitle: 'Your month in a few lines',
   summaryButton: 'Write my month in a few lines',
   summarySoft: 'This reads your cards, not your future.',
+  softLineCards: 'This reads your cards, not your future.',
   summaryStreaming: 'Writing your month…',
   summaryDone: 'Your month is written.',
   summaryTooFew: 'Your month can be written once it has 3 readings or 7 cards of the day.',
@@ -381,6 +381,40 @@ export const en = {
   summaryWriting: 'Your month is being written. Come back in a minute.',
   summaryFailed: "We couldn't write your month this time. Please try again later.",
   summaryUsedUp: "We couldn't write this month's summary. Your cards of the month stay above.",
+  // stage 8.3: the Celtic Cross and the spreads overview (spec 2026-11-28 stage 8.3 §2, §3)
+  drawCeltic: 'Lay out the Celtic Cross',
+  celticEyebrow: 'Celtic Cross tarot · Ten cards, free',
+  celticPlaceholder: 'e.g. What do I need to understand about this situation?',
+  dealtCeltic: 'Your ten cards are on the table. They turn over one by one.',
+  noQuestionCeltic: 'Your Celtic Cross for right now',
+  celticTableLabel: 'The cross and the staff',
+  celticGoTo: 'Go to card {n}: {position}, {name}',
+  celticGoPrefix: 'Go to card',
+  posChallenge: 'Challenge',
+  posCrown: 'Crown',
+  posFoundation: 'Foundation',
+  posRecentPast: 'Recent past',
+  posNearFuture: 'Near future',
+  posSelf: 'You',
+  posEnvironment: 'Environment',
+  posHopesFears: 'Hopes and fears',
+  posOutcome: 'Outcome',
+  kindCeltic: 'Celtic Cross',
+  earlierTenCards: '10 cards',
+  crumbSpreads: 'Spreads',
+  fmtCeltic: 'Celtic Cross', // anchor of L-EN-33
+  fmtCelticHint: 'Ten cards for a deeper look at one question',
+  fmtSpreads: 'Tarot spreads', // anchor of L-EN-27
+  fmtSpreadsHint: 'Which layout fits your question',
+  spreadLinkOne: 'Draw one card', // L-EN-34
+  spreadLinkThree: 'Draw three cards', // L-EN-35
+  spreadLinkYesNo: 'Ask yes or no', // L-EN-36
+  spreadLinkLove: 'Do a love reading', // L-EN-37
+  spreadLinkDaily: 'Get your Card of the Day', // L-EN-38
+  spreadLinkCeltic: 'Lay out the Celtic Cross', // L-EN-39
+  spreadLinkYesNoCards: 'See the yes or no cards', // L-EN-42
+  celticThreeLink: 'Try a three-card reading', // L-EN-40
+  topicLabel: 'Your topic — optional', // owner decision 71: the cross's topic buttons (their names are navLove, topicWork…)
 };
 
 export type DictKey = keyof typeof en;

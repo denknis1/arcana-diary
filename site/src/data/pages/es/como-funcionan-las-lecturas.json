@@ -39,9 +39,9 @@
    "id": "escritura",
    "heading": "4. ¿Cómo se escribe la lectura?",
    "paragraphs": [
-    "Hay una sola voz, tranquila, que te habla de tú con frases cortas. La respuesta tiene una forma fija. Un titular de una línea contesta tu pregunta. Luego vienen dos o tres frases sobre cada carta; con tres cartas, una línea sobre lo que dicen juntas; un paso concreto para hoy o para esta semana, sacado del consejo de las cartas; y en el sí o no, una línea que explica por qué la carta se inclina hacia ese lado. Con una carta son entre 90 y 150 palabras; con tres, entre 180 y 250.",
+    "Hay una sola voz, tranquila, que te habla de tú con frases cortas. La respuesta tiene una forma fija. Un titular de una línea contesta tu pregunta. Luego vienen dos o tres frases sobre cada carta; con tres cartas, una línea sobre lo que dicen juntas; un paso concreto para hoy o para esta semana, sacado del consejo de las cartas; y en el sí o no, una línea que explica por qué la carta se inclina hacia ese lado. Con una carta son entre 90 y 150 palabras; con tres, entre 180 y 250. La cruz celta, de diez cartas, tiene sus propias indicaciones para el lector, con las mismas reglas.",
     "El texto aparece mientras el modelo lo escribe. Al terminar, el servidor lo compara con una lista de frases prohibidas. Si se coló alguna, la respuesta se sustituye por los significados de tus cartas de la base, con un aviso de que el lector no está disponible; lo mismo ocurre si el modelo no contesta o si ya se alcanzó el límite de gasto del día.",
-    "En español hay un paso más. El lector no sabe tu género, así que no debe hablarte en masculino ni en femenino; si en alguna parte se le escapa, el servidor manda reescribir esa parte con palabras neutras."
+    "En español hay un paso más: si alguna parte te habla en masculino o en femenino, el servidor la manda reescribir con palabras neutras, porque el lector no sabe tu género."
    ]
   },
   {
@@ -56,7 +56,7 @@
    "id": "si-o-no",
    "heading": "6. ¿Cómo funciona la regla del sí o no?",
    "paragraphs": [
-    "La inclinación la calcula el código del sitio, no el modelo, que no puede cambiarla. Cada carta de la base tiene una sola inclinación cuando sale al derecho: sí, no o todavía no está claro. Al revés, cualquier carta da «todavía no está claro». Con tres cartas se hace una pequeña votación en la que solo participan las cartas de sí y de no: gana el lado que tenga más, y un empate, o una tirada sin ninguna carta de sí ni de no, queda en «todavía no está claro».",
+    "La inclinación la calcula el código del sitio, no el modelo, que no puede cambiarla. Cada carta de la base tiene una sola inclinación cuando sale al derecho: sí, no o todavía no está claro. Al revés, cualquier carta da «todavía no está claro». Con tres cartas votan solo las cartas de sí y de no: gana el lado que tenga más, y un empate, o una tirada sin ninguna carta de sí ni de no, queda en «todavía no está claro».",
     "Hay preguntas que reciben lectura, pero sin inclinación: las que piden un pronóstico sobre salud, una muerte, un asunto legal o la seguridad. Ahí el lector habla de los temas de las cartas, nunca de un resultado. Las preguntas sobre otra persona sí conservan la inclinación de las cartas, con la línea «Esto lee lo que significan las cartas en una pregunta como la tuya; no puede saber lo que siente o decide otra persona.» Las preguntas de dinero también la conservan, leída como tu propia disposición para esa decisión; arriba de la respuesta aparece la línea «Esto no es un consejo financiero.» y el paso que se propone es prudente."
    ]
   },

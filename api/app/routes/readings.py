@@ -29,7 +29,7 @@ def reject_nul(value: str | None) -> str | None:
 
 class ReadingIn(BaseModel):
     lang: Literal["en", "es"]
-    kind: Literal["one", "three", "yes_no", "card_page"]
+    kind: Literal["one", "three", "yes_no", "card_page", "celtic_cross"]  # stage 8.3: the Celtic Cross, ten cards
     question: str | None = Field(default=None, max_length=500)
     topic: Literal["love", "work", "self", "decision", "general"] | None = None
     situation: str | None = Field(default=None, max_length=40)
@@ -165,8 +165,8 @@ def create_reading(body: ReadingIn, request: Request):
             count = limits.take_reading_slots(conn, quota, day, ip_hash, ip_day)  # §8.11: atomic
     except limits.LimitReached as exc:
         return respond(429, {"reason": exc.reason, "remaining": 0}, new_guest)
-    except psycopg.errors.CheckViolation as exc:  # 008 not applied yet: the same answer as an unmigrated database
-        raise DatabaseUnavailable("readings_verdict_allowed: migration 008 has not run yet") from exc
+    except psycopg.errors.CheckViolation as exc:  # 008 or 011 not applied yet: the answer of an unmigrated database
+        raise DatabaseUnavailable("a readings CHECK failed: migration 008 or 011 has not run yet") from exc
     except Repeated:
         with ctx.db.connect() as conn:
             earlier = repo.find_reading_by_request(conn, body.request_id, owner_id, guest_id, now)

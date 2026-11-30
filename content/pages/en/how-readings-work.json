@@ -39,7 +39,7 @@
       "id": "writing",
       "heading": "4. How the reading is written",
       "paragraphs": [
-        "There is one voice: a calm friend who speaks to you as you, in short plain sentences, with no drama. The reply has a fixed shape. A one-line headline answers the question. Then come two or three sentences on each card, with three cards a line on what they say together, one concrete step for today or this week built from the cards' advice, and for yes or no a line on why the card leans the way it does. One card takes about 90 to 150 words, three cards about 180 to 250.",
+        "There is one voice: a calm friend who speaks to you as you, in short plain sentences, with no drama. The reply has a fixed shape. A one-line headline answers the question. Then come two or three sentences on each card, with three cards a line on what they say together, one concrete step for today or this week built from the cards' advice, and for yes or no a line on why the card leans the way it does. One card takes about 90 to 150 words, three cards about 180 to 250. The Celtic Cross, with ten cards, has its own instructions for the reader, with the same rules.",
         "The text appears on screen while the model writes. Once it is complete, the server checks it against a list of forbidden phrases. If one slips through, the reply is swapped for the plain meanings of your cards from the base, with a note that the reader is unavailable; the same happens if the model does not answer or the day's spending limit is reached. In Spanish there is one more step: the reader does not know your gender, so any part that addresses you as masculine or feminine is rewritten in neutral wording."
       ]
     },

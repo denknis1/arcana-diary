@@ -1049,3 +1049,89 @@ def test_person_yes_no_before_migration_008_answers_503_not_500(api):
             conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_verdict_allowed")
             conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_verdict_allowed CHECK (verdict IS NULL OR "
                          "(kind = 'yes_no' AND guard_group IN ('ok', 'redirect_money', 'redirect_person')))")
+
+
+# --- stage 8.3: the Celtic Cross (spec 2026-11-28 stage 8.3 §1, §3, §5) ---
+
+CELTIC = ["present", "challenge", "crown", "foundation", "recent_past", "near_future", "self", "environment",
+          "hopes_fears", "outcome"]
+
+
+def test_a_celtic_cross_is_ten_cards_in_waites_order_and_one_reading_of_the_day(api):
+    """Owner decisions 62, 68: anyone may lay it out, it uses one reading of the daily limit, Waite's order."""
+    body = create(api, kind="celtic_cross", question="What do I need to see about my work right now?")
+    assert [c["position"] for c in body["cards"]] == CELTIC
+    assert len({c["card_id"] for c in body["cards"]}) == 10 and all(c["name"] for c in body["cards"])
+    assert body["verdict"] is None and body["kind"] == "celtic_cross" and body["remaining"] == 1
+    assert guest_usage(api) == 1
+    assert create(api, kind="celtic_cross")["remaining"] == 0
+    response = post_reading(api.client, kind="celtic_cross", tz=MX)
+    assert response.status_code == 429 and response.json() == {"reason": "limit", "remaining": 0}
+
+
+def test_a_celtic_cross_takes_no_count(api):
+    response = post_reading(api.client, kind="celtic_cross", count=3, tz=MX)
+    assert response.status_code == 422 and response.json()["fields"] == ["count"]
+
+
+def test_a_celtic_cross_before_migration_011_answers_503_not_500(api):
+    """New code on a database without 011: the old CHECK on readings.kind refuses the row; nothing is saved."""
+    with api.db.connect() as conn:
+        conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_kind_check")
+        conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_kind_check "
+                     "CHECK (kind IN ('one', 'three', 'yes_no', 'card_page'))")
+    try:
+        response = post_reading(api.client, tz=MX, kind="celtic_cross")
+        assert response.status_code == 503 and response.json() == {"reason": "db"}
+        with api.db.connect() as conn:
+            assert conn.execute("SELECT count(*) AS n FROM readings").fetchone()["n"] == 0
+    finally:
+        with api.db.connect() as conn:
+            conn.execute("ALTER TABLE readings DROP CONSTRAINT readings_kind_check")
+            conn.execute("ALTER TABLE readings ADD CONSTRAINT readings_kind_check "
+                         "CHECK (kind IN ('one', 'three', 'yes_no', 'card_page', 'celtic_cross'))")
+
+
+def test_a_celtic_cross_streams_ten_paragraphs_with_its_own_prompt_and_ceiling(api):
+    """Owner decisions 64, 67: its own prompt (reader.celtic v1), its own max_tokens; the answer is saved whole."""
+    body = create(api, kind="celtic_cross", question="What do I need to see about my work right now?")
+    events = stream(api, body["id"])
+    assert events[0][0] == "meta" and events[0][1]["prompt_version"] == "reader.celtic.en.v1"
+    sections = stream_sections(events)
+    assert list(sections) == ["headline", *(f"card{i}" for i in range(1, 11)), "synthesis", "step"]
+    assert events[-1] == ("done", {"answer_shown": "model"})
+    [call] = api.reader.stream_calls()
+    assert call["system"] == api.ctx.prompts[("reader.celtic", "en")].text and call["max_tokens"] == 8000
+    content = call["messages"][0]["content"]
+    assert '<cards count="10">' in content and 'position="hopes and fears"' in content
+    row = saved(api, body["id"])
+    assert row["prompt_version"] == "reader.celtic.en.v1" and len(row["answer"]["model"]) == 13
+    with api.db.connect() as conn:
+        log = conn.execute("SELECT purpose, prompt_version FROM llm_calls WHERE purpose = 'reader'").fetchall()
+    assert log == [{"purpose": "reader", "prompt_version": "reader.celtic.en.v1"}]
+
+
+def test_a_cross_reads_with_effort_low_and_the_other_kinds_with_the_configured_one(api):
+    """Owner decision 76: effort low for the cross only; the follow-ups keep the default."""
+    stream(api, create(api, kind="celtic_cross", question="What do I need to see about my work right now?")["id"])
+    stream(api, create(api, kind="three")["id"])
+    cross, three = api.reader.calls[0], api.reader.calls[1]
+    assert cross["effort"] == "low" and three["effort"] == api.ctx.settings.reader_effort
+
+
+def test_the_other_kinds_keep_the_v8_prompt_and_4000_tokens(api):
+    body = create(api, kind="three")
+    stream(api, body["id"])
+    [call] = api.reader.stream_calls()
+    assert call["system"] == api.ctx.prompts[("reader", "en")].text and call["max_tokens"] == 4000
+
+
+def test_a_follow_up_on_a_celtic_cross_gets_its_places(api):
+    """Spec §5: the shared follow-up prompt; the cards go into it with the Celtic Cross's places."""
+    body = create(api, kind="celtic_cross", lang="es")
+    stream(api, body["id"])
+    response = api.client.post(f"/api/readings/{body['id']}/followups", json={"question": "¿Y qué hago con esto?"})
+    assert response.status_code == 200, response.text
+    call = api.reader.stream_calls()[-1]
+    assert call["system"] == api.ctx.prompts[("followup", "es")].text
+    assert 'position="esperanzas y temores"' in call["messages"][0]["content"]

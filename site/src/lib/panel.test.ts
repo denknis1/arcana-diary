@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n';
-import { buildCreateBody, QUESTION_MAX, cleanQuestion, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor } from './panel';
+import {
+  buildCreateBody, QUESTION_MAX, TOPIC_CHOICES, cleanQuestion, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor,
+  topicKey,
+} from './panel';
 import { SITUATIONS } from './types';
 
 describe('panelConfig', () => {
@@ -102,5 +105,42 @@ describe('cleanQuestion', () => {
     const out = cleanQuestion(q);
     expect(Array.from(out)).toHaveLength(QUESTION_MAX);
     expect(out.endsWith('😀')).toBe(true);
+  });
+});
+
+describe('the Celtic Cross panel (stage 8.3 §2)', () => {
+  it('lays out ten cards with its own button, topic buttons (none picked), no count, counted as the celtic_cross tool', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const config = panelConfig('celtic_cross', lang);
+      expect([config.tool, config.kind, config.topic, config.countToggle, config.yesNoCount, config.placeholderKey]).toEqual([
+        'celtic_cross', 'celtic_cross', null, false, false, 'celticPlaceholder']);
+      expect(t(lang)[drawLabelKey(config, 'celtic_cross')]).toBe(lang === 'en' ? 'Lay out the Celtic Cross' : 'Echar la cruz celta');
+      expect(buildCreateBody(config, { kind: 'celtic_cross', question: ' Work? ', situation: null, tz: 'Europe/Madrid' }))
+        .toEqual({ lang, kind: 'celtic_cross', question: 'Work?', tz: 'Europe/Madrid' });
+    }
+    expect(cardsFor('celtic_cross')).toBe(10);
+    expect(toolFor(panelConfig('celtic_cross', 'en'), 'celtic_cross')).toBe('celtic_cross');
+  });
+});
+
+
+describe('the Celtic Cross topic buttons (stage 8.3, owner decision 71)', () => {
+  it('offers love, work, yourself and a decision with the site\'s topic names; only the cross has them', () => {
+    expect(panelConfig('celtic_cross', 'en').topicChoice).toBe(true);
+    for (const page of ['home', 'one_card', 'yes_no', 'love', 'three_cards'] as const) {
+      expect(panelConfig(page, 'es').topicChoice).toBe(false);
+    }
+    expect(TOPIC_CHOICES.map((k) => t('en')[topicKey(k)])).toEqual(['Love', 'Work', 'Yourself', 'A decision']);
+    expect(TOPIC_CHOICES.map((k) => t('es')[topicKey(k)])).toEqual(['Amor', 'Trabajo', 'Sobre ti', 'Una decisión']);
+  });
+
+  it('sends the picked topic, and none when nothing is picked; the love tool keeps its own', () => {
+    const cross = panelConfig('celtic_cross', 'en');
+    const input = { kind: 'celtic_cross' as const, question: '', situation: null, tz: undefined };
+    expect(buildCreateBody(cross, { ...input, topic: 'work' })).toEqual({ lang: 'en', kind: 'celtic_cross', topic: 'work' });
+    expect(buildCreateBody(cross, { ...input, topic: null })).toEqual({ lang: 'en', kind: 'celtic_cross' });
+    expect(buildCreateBody(cross, input)).toEqual({ lang: 'en', kind: 'celtic_cross' });
+    expect(buildCreateBody(panelConfig('love', 'en'), { ...input, kind: 'three', topic: 'work' }).topic).toBe('love');
+    expect(buildCreateBody(panelConfig('home', 'en'), { ...input, kind: 'three', topic: 'work' }).topic).toBeUndefined();
   });
 });

@@ -206,6 +206,9 @@ describe('the diary page (screen 4a; spec 4.4b §5)', () => {
     const { root } = await open((r) => byText(r, 'Older readings, shown with Plus: 3'));
     expect(byText(root, 'What Plus gives you')).toBeTruthy();
     expect(byText(root, 'Your whole diary, with no limit')).toBeTruthy();
+    // stage 8.3, owner decision 70: two benefits, the free Celtic Cross named in the first
+    expect(Array.from(root.querySelectorAll('.plus__card li')).map((li) => li.textContent)).toEqual([
+      'Unlimited readings, the Celtic Cross too', 'Your whole diary, with no limit']);
     expect(byText(root, 'Your diary shows your last 10 readings. Plus shows all of them.')).toBeTruthy();
     expect(vi.mocked(sendEvent)).toHaveBeenCalledWith({ name: 'plus_view', tool: null, lang: 'en', params: { place: 'diary' } });
   });

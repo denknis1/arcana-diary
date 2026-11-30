@@ -47,7 +47,7 @@ describe('dictionaries', () => {
 
   it('have the same keys in English and Spanish', () => {
     expect(keys('es')).toEqual(keys('en'));
-    expect(keys('en').length).toBe(340);
+    expect(keys('en').length).toBe(373); // stage 8.3: + 34 (32 + celticGoPrefix, the legend's hidden label + spreadLinkYesNoCards), − plusBenefit2
   });
 
   it('have no empty strings', () => {
@@ -151,5 +151,26 @@ describe('fill', () => {
       const api = JSON.parse(readFileSync(`../api/app/safety/texts.${lang}.json`, 'utf8'));
       expect(t(lang).providerLine).toBe(api.provider_disclosure);
     }
+  });
+});
+
+describe('the Celtic Cross words (stage 8.3 §2, §3)', () => {
+  it('are the spec\'s: the button, the kind, «10 cards» and the ten places', () => {
+    expect([t('en').drawCeltic, t('es').drawCeltic]).toEqual(['Lay out the Celtic Cross', 'Echar la cruz celta']);
+    expect([t('en').kindCeltic, t('es').kindCeltic, t('en').earlierTenCards, t('es').earlierTenCards]).toEqual([
+      'Celtic Cross', 'Cruz celta', '10 cards', '10 cartas']);
+    const places = ['posPresent', 'posChallenge', 'posCrown', 'posFoundation', 'posRecentPast', 'posNearFuture', 'posSelf',
+      'posEnvironment', 'posHopesFears', 'posOutcome'] as const;
+    expect(places.map((k) => t('en')[k])).toEqual(['Present', 'Challenge', 'Crown', 'Foundation', 'Recent past',
+      'Near future', 'You', 'Environment', 'Hopes and fears', 'Outcome']);
+    expect(places.map((k) => t('es')[k])).toEqual(['Presente', 'Desafío', 'Corona', 'Base', 'Pasado reciente',
+      'Futuro cercano', 'Tú', 'Entorno', 'Esperanzas y temores', 'Resultado']);
+  });
+
+  it('name the free Celtic Cross inside the first Plus benefit and drop the second (owner decision 70)', () => {
+    expect([t('en').plusBenefit1, t('es').plusBenefit1]).toEqual(['Unlimited readings, the Celtic Cross too',
+      'Lecturas sin límite, también la cruz celta']);
+    expect('plusBenefit2' in t('en') || 'plusBenefit2' in t('es')).toBe(false);
+    expect([t('en').topicLabel, t('es').topicLabel]).toEqual(['Your topic — optional', 'Tu tema (opcional)']);
   });
 });

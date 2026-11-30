@@ -33,8 +33,15 @@ SITUATIONS = {
     "complicated": {"en": "it's complicated", "es": "es complicado"},
 }
 POSITION_LABELS = {
-    "en": {"past": "past", "present": "present", "path": "where it leads", "card": "single card"},
-    "es": {"past": "pasado", "present": "presente", "path": "hacia dónde va", "card": "carta única"},
+    "en": {"past": "past", "present": "present", "path": "where it leads", "card": "single card",
+           # stage 8.3 §3 (owner decision 63): the Celtic Cross's places by their classic names; "present" is its first
+           "challenge": "challenge", "crown": "crown", "foundation": "foundation", "recent_past": "recent past",
+           "near_future": "near future", "self": "you", "environment": "environment",
+           "hopes_fears": "hopes and fears", "outcome": "outcome"},
+    "es": {"past": "pasado", "present": "presente", "path": "hacia dónde va", "card": "carta única",
+           "challenge": "desafío", "crown": "corona", "foundation": "base", "recent_past": "pasado reciente",
+           "near_future": "futuro cercano", "self": "tú", "environment": "entorno",
+           "hopes_fears": "esperanzas y temores", "outcome": "resultado"},
 }
 # stage 4.6, owner decision 3: Spanish "al derecho" / "al revés" — "derecha" / "invertida" clash with masculine
 # card names ("El Emperador, invertida")
@@ -43,14 +50,17 @@ ORIENTATION = {"en": ("upright", "reversed"), "es": ("al derecho", "al revés")}
 ONE_OF_THREE = {"en": "one of three", "es": "una de tres"}
 # stage 8.2 §4: the month summary's input
 KIND_LABELS = {
-    "en": {"one": "one card", "three": "three cards", "yes_no": "yes or no", "card_page": "one card"},
-    "es": {"one": "una carta", "three": "tres cartas", "yes_no": "sí o no", "card_page": "una carta"},
+    "en": {"one": "one card", "three": "three cards", "yes_no": "yes or no", "card_page": "one card",
+           "celtic_cross": "Celtic Cross"},
+    "es": {"one": "una carta", "three": "tres cartas", "yes_no": "sí o no", "card_page": "una carta",
+           "celtic_cross": "cruz celta"},
 }
 SUIT_LABELS = {
     "en": {"major": "major arcana", "cups": "Cups", "pentacles": "Pentacles", "swords": "Swords", "wands": "Wands"},
     "es": {"major": "arcanos mayores", "cups": "Copas", "pentacles": "Oros", "swords": "Espadas", "wands": "Bastos"},
 }
 CHECKED_SOURCES = ("terms", "model")  # a question the check really classified (as repo.topic_history)
+READER_CELTIC = "reader.celtic"  # stage 8.3, owner decision 67: the Celtic Cross's own prompt, reader.celtic.<lang>.md
 
 
 @dataclass(frozen=True)
@@ -72,10 +82,16 @@ def load_prompt(name: str, lang: str | None = None, root: Path = PROMPTS_DIR) ->
 
 def load_prompts(root: Path = PROMPTS_DIR) -> dict[tuple[str, str | None], Prompt]:
     prompts = {("guard", None): load_prompt("guard", None, root)}
-    for name in ("reader", "followup", "daily", "summary"):
+    for name in ("reader", READER_CELTIC, "followup", "daily", "summary"):
         for lang in LANGS:
             prompts[(name, lang)] = load_prompt(name, lang, root)
     return prompts
+
+
+def reader_prompt_name(kind: str) -> str:
+    """Stage 8.3, owner decision 67: the Celtic Cross is read with reader.celtic.<lang>.md; every other kind with
+    reader.<lang>.md (v8, unchanged)."""
+    return READER_CELTIC if kind == "celtic_cross" else "reader"
 
 
 def _escape(text: str) -> str:

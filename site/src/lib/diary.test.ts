@@ -44,6 +44,7 @@ describe('diary rules', () => {
     expect(kindKey('three', 'work')).toBe('diaryKindThree');
     expect(kindKey('one', null)).toBe('fmtOneCard');
     expect(kindKey('card_page', null)).toBe('fmtOneCard');
+    expect(kindKey('celtic_cross', null)).toBe('kindCeltic'); // stage 8.3: «Celtic Cross» / «Cruz celta»
   });
 
   it('counts the note and knows a crisis entry', () => {

@@ -127,6 +127,13 @@ class _TimeoutProvider:
         raise ProviderTimeout("sdk gave up")
 
 
+def test_run_stream_passes_effort_only_when_given():
+    fake = FakeProvider()
+    list(run_stream(fake, "s", MSG3, 100, 1.0))
+    list(run_stream(fake, "s", MSG3, 100, 1.0, effort="low"))
+    assert [c["effort"] for c in fake.stream_calls()] == [None, "low"]
+
+
 @pytest.mark.parametrize("chunks, after_text", [([], False), (["a"], True)])
 def test_run_stream_provider_timeout_is_reported_as_timeout(chunks, after_text):
     items = list(run_stream(_TimeoutProvider(chunks), "s", MSG3, 100, 1.0))

@@ -78,9 +78,18 @@ expect "/cards/ → /cards" "$(moved_to /cards/)" "308 $URL/cards"
 expect "/yes-no/cards/ → /yes-no/cards" "$(moved_to /yes-no/cards/)" "308 $URL/yes-no/cards"
 expect "/es/cartas/ → /es/cartas" "$(moved_to /es/cartas/)" "308 $URL/es/cartas"
 expect "/es/tiradas/3-cartas.html → без .html" "$(moved_to /es/tiradas/3-cartas.html)" "308 $URL/es/tiradas/3-cartas"
-# папка без своей страницы — 404 на своём языке, без перенаправления
-expect "/es/tiradas — только папка" "$(status /es/tiradas)" 404
-expect "/es/tiradas — страница 404 ES" "$(html_lang /es/tiradas)" '<html lang="es"'
+# этап 8.3: обзор схем и крест — тоже файл и папка с одним именем (spreads.html и spreads/, es/tiradas.html и
+# es/tiradas/): обзор — своя страница (раньше /es/tiradas была только папкой и отвечала 404), крест внутри папки
+for path in /spreads /spreads/celtic-cross /es/tiradas /es/tiradas/cruz-celta; do
+  expect "$path" "$(status "$path")" 200
+done
+expect "/spreads — обзор, не папка" "$(canonical /spreads)" "https://arcanadiary.com/spreads"
+expect "/spreads/celtic-cross — крест" "$(canonical /spreads/celtic-cross)" "https://arcanadiary.com/spreads/celtic-cross"
+expect "/es/tiradas — обзор ES, не папка" "$(canonical /es/tiradas)" "https://arcanadiary.com/es/tiradas"
+expect "/es/tiradas/cruz-celta — крест ES" "$(canonical /es/tiradas/cruz-celta)" "https://arcanadiary.com/es/tiradas/cruz-celta"
+expect "/es/tiradas — страница ES" "$(html_lang /es/tiradas)" '<html lang="es"'
+expect "/spreads/ → /spreads" "$(moved_to /spreads/)" "308 $URL/spreads"
+expect "/es/tiradas/ → /es/tiradas" "$(moved_to /es/tiradas/)" "308 $URL/es/tiradas"
 expect "robots.txt называет sitemap" "$("${CURL[@]}" "$URL/robots.txt" | grep -c '^Sitemap: https://arcanadiary.com/sitemap.xml$')" 1
 expect "sitemap.xml без дневника и кабинета" "$("${CURL[@]}" "$URL/sitemap.xml" | grep -cE '/(diary|es/diario|account|es/cuenta)<')" 0
 # stage 6, часть 4: служебные страницы; с запуска (24.11.2026, данные оператора заполнены) открыты все — без noindex

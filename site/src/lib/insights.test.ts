@@ -69,6 +69,7 @@ describe('the bars and labels', () => {
   it('names a reading by its kind as the spec does', () => {
     expect([earlierKindKey('one'), earlierKindKey('card_page'), earlierKindKey('three'), earlierKindKey('yes_no')])
       .toEqual(['fmtOneCard', 'fmtOneCard', 'diaryKindThree', 'kindYesNo']);
+    expect(earlierKindKey('celtic_cross')).toBe('kindCeltic'); // stage 8.3
   });
 
   it('the two events carry no tool, and the summary event no text', () => {

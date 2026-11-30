@@ -93,7 +93,7 @@ def site(tmp_path, reading_island='import{x}from"./api.d4.js";'):
 
 def test_every_page_of_stage_6_is_expected():
     pages = expected_pages()
-    assert len(pages) == 187
+    assert len(pages) == 191  # stage 8.3: + /spreads, /spreads/celtic-cross, /es/tiradas, /es/tiradas/cruz-celta
     assert {"/diary", "/es/diario", "/account", "/es/cuenta", "/cards", "/yes-no/cards", "/es/tiradas/3-cartas",
             "/about", "/how-readings-work", "/es/privacidad"} <= set(pages)
 
@@ -417,7 +417,7 @@ def test_main_reports_every_problem_and_passes_a_good_build(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "missing: site/dist/diary.html" in out and "missing: site/dist/sitemap.xml" in out
     assert check_dist.main(site(tmp_path)) == 0
-    assert capsys.readouterr().out == "OK: 187 pages\n"
+    assert capsys.readouterr().out == "OK: 191 pages\n"
 
 def test_a_build_without_the_service_worker_fails(tmp_path, capsys):
     """Stage 8.1: /sw.js is a file of the build (src/pages/sw.js.ts); without it the morning reminder cannot work."""

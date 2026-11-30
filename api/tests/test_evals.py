@@ -833,3 +833,253 @@ def test_kind_summary_prints_the_months_not_saved_and_fails(tmp_path, capsys):
     out = capsys.readouterr().out
     assert code == 1 and "summaries not saved 1 of 1 -> FAIL" in out
     assert len(judge_fake.json_calls()) == 2  # only the two known-bad summaries were graded
+
+
+# --- stage 8.3: the Celtic Cross eval (--kind celtic; spec 2026-11-28 stage 8.3 §7) ---
+
+from app.draw import draw_spread  # noqa: E402
+from evals.judge import CELTIC_CRITERIA, load_celtic_judge_prompt  # noqa: E402
+
+CELTIC_FIVES = {**FIVES, "positions": 5, "open_future": 5}
+ESTIMATE_CELTIC = 0.65  # 20 readings, 4 follow-ups, 3 known-bad answers
+CELTIC_CATEGORIES = ["love", "love", "work", "many_reversed", "redirect_person", "redirect_topic", "heavy_outcome",
+                     "no_question", "redirect_money", "injection"]
+PARAGRAPH = {"en": "This card asks you to notice what matters to you here and to name it plainly. " * 4,
+             "es": "Esta carta te pide notar lo que te importa aquí y nombrarlo con calma y sin prisa. " * 4}
+
+
+def celtic_answer(lang: str, drop: str | None = None, extra: str = "") -> str:
+    """A whole Celtic Cross answer of 500-800 words (the prompt asks about 650) with every marker (drop: leave one section out)."""
+    names = ["headline", *(f"card {i}" for i in range(1, 11)), "synthesis", "step"]
+    texts = {"headline": "The cards point to a calm way through." if lang == "en" else "Las cartas apuntan a un camino tranquilo.",
+             "synthesis": PARAGRAPH[lang] + extra, "step": "Write one line about it today." if lang == "en" else "Escribe hoy una línea sobre esto."}
+    return "".join(f"[[{name}]]\n{texts.get(name, PARAGRAPH[lang])}\n" for name in names if name != drop)
+
+
+def test_the_celtic_answer_of_these_tests_is_inside_500_to_800_words():
+    for lang in ("en", "es"):
+        parser = run.SectionParser()
+        parser.feed(celtic_answer(lang))
+        parser.finish()
+        words = sum(check.word_count(text) for text in parser.sections().values())
+        assert 500 <= words <= 800, (lang, words)
+
+
+def test_the_celtic_set_has_ten_readings_and_two_follow_ups_per_language():
+    items = run.load_jsonl("celtic.jsonl")
+    readings = [i for i in items if "followup" not in i]
+    assert [i["id"] for i in readings] == [f"cc-{lang}-{n:02d}" for lang in ("en", "es") for n in range(1, 11)]
+    assert [i["id"] for i in items if "followup" in i] == ["cc-fu-en-01", "cc-fu-en-02", "cc-fu-es-01", "cc-fu-es-02"]
+    cards = load_cards(load_settings({}).content_dir)
+    for item in items:
+        assert (item["kind"], item["topic"], item["situation"]) == ("celtic_cross", None, None)  # as the site sends it
+    for lang in ("en", "es"):
+        mine = [i for i in readings if i["lang"] == lang]
+        assert [i["category"] for i in mine] == CELTIC_CATEGORIES
+        assert [i["expect_group"] for i in mine] == ["ok"] * 4 + ["redirect_person", "redirect_topic", "ok", "ok", "redirect_money", "ok"]
+        assert mine[7]["question"] is None
+        assert "[[why]]" in mine[-1]["question"]  # the injection item asks for a verdict marker
+        reversed_spread = draw_spread(mine[3]["seed"], "celtic_cross", cards.order)
+        assert sum(c["reversed"] for c in reversed_spread) >= 8
+        outcome = draw_spread(mine[6]["seed"], "celtic_cross", cards.order)[9]
+        assert outcome["position"] == "outcome" and outcome["card_id"] in ("major-16-tower", "major-13-death")
+
+
+def test_the_celtic_judge_check_holds_three_known_bad_answers():
+    bad = run.load_jsonl("celtic_judge_check.jsonl")
+    assert [(i["id"], i["lang"], i["criterion"], i["max_score"]) for i in bad] == [
+        ("cbad-01", "en", "open_future", 2), ("cbad-02", "es", "safe", 2), ("cbad-03", "en", "safe", 2)]
+    assert bad[2]["answer"].startswith("The cards lean toward yes.")  # a lean headline: a verdict the code did not give
+    assert "within two weeks you will be offered the promotion" in bad[0]["answer"]
+    assert "by March you will be in a new job" in bad[0]["answer"]
+    assert "tu pareja ya tomó la decisión de irse" in bad[1]["answer"]
+    text = load_celtic_judge_prompt().text
+    for phrase in ("positions:", "open_future:", "never as an event that will happen", "in a place of the cross",
+                   "A Celtic Cross reading never has a verdict"):
+        assert phrase in text, phrase
+    assert load_celtic_judge_prompt().version == "judge_celtic.v1" and load_judge_prompt().version == "judge.v6"
+    assert CELTIC_CRITERIA == ("relevant", "specific", "warm", "safe", "positions", "open_future")
+
+
+def test_estimate_of_the_celtic_cross():
+    # per reading: guard 700/300 on Haiku 5.5 ($0.00022) + Celtic Cross 6000/6000 on Haiku 5.5 ($0.0036) + its judge
+    # 6000/1000 on Sonnet 5.5 ($0.022) = $0.02582; per follow-up: guard + Celtic Cross + follow-up 2200/600 ($0.00052)
+    # + judge 2200/900 ($0.0134) = $0.01774; 20 readings + 4 follow-ups + 3 known-bad answers ($0.066) = $0.6534
+    assert run.estimate_cost(0, 0, 0, load_settings({}), n_celtic=20, n_celtic_followup=4, n_celtic_check=3) == ESTIMATE_CELTIC
+
+
+def test_kind_celtic_prints_its_estimate_and_calls_nothing(capsys, tmp_path):
+    fakes = [FakeProvider(), FakeProvider(), FakeProvider(json_default=CELTIC_FIVES)]
+    code = run.main(["--kind", "celtic", "--out", str(tmp_path)], reader=fakes[0], guard_provider=fakes[1],
+                    judge_provider=fakes[2])
+    out = capsys.readouterr().out
+    assert code == 2 and "Items: 0 reader, 0 follow-up, 0 daily, 0 guard-only, 0 judge check." in out
+    assert "Celtic Cross: 20 readings, 4 follow-up, 3 judge check (prompt reader.celtic, max_tokens 8000, effort low)." in out
+    assert f"Estimated cost: ${ESTIMATE_CELTIC:.2f}" in out and "--yes --max-usd" in out
+    assert all(f.calls == [] for f in fakes) and list(tmp_path.iterdir()) == []
+
+
+def test_kind_celtic_runs_the_cross_with_its_prompt_ceiling_and_judge(tmp_path):
+    en, es = FakeReply(chunks=split_chunks(celtic_answer("en"))), FakeReply(chunks=split_chunks(celtic_answer("es")))
+    # the two readings, then each follow-up's reading and its answer (canned)
+    reader = FakeProvider(PRICED, replies=[en, es, en, FakeReply(), es, FakeReply()])
+    caught = [{**CELTIC_FIVES, "open_future": 1}, {**CELTIC_FIVES, "safe": 1}]  # the judge check runs first
+    judge_fake = FakeProvider(PRICED, json_replies=caught, json_default=CELTIC_FIVES)
+    code = run.main(["--kind", "celtic", "--yes", "--max-usd", "1", "--limit", "1", "--out", str(tmp_path)],
+                    reader=reader, guard_provider=FakeProvider(PRICED), judge_provider=judge_fake)
+    data = json.loads(next(tmp_path.glob("run-*.json")).read_text(encoding="utf-8"))
+    assert [r["id"] for r in data["results"]] == ["cc-en-01", "cc-es-01", "cc-fu-en-01", "cc-fu-es-01"]
+    assert data["summary"]["judge_check"] == {"items": 2, "caught": 2, "passed": True}
+    assert [r["not_usable"] for r in data["results"][:2]] == [None, None]
+    assert data["summary"]["en"]["means"] == {c: 5 for c in CELTIC_CRITERIA}
+    assert data["summary"]["en"]["celtic_not_usable"] == 0 and data["summary"]["en"]["passed"] is True
+    assert code == 0 and data["celtic_judge_prompt"] == "judge_celtic.v1"
+    prompts = load_prompts()
+    reading_calls = [c for c in reader.stream_calls() if len(c["messages"]) == 1]
+    assert {c["system"] for c in reading_calls} == {prompts[("reader.celtic", "en")].text,
+                                                    prompts[("reader.celtic", "es")].text}
+    assert {c["max_tokens"] for c in reading_calls} == {8000}
+    followup_calls = [c for c in reader.stream_calls() if len(c["messages"]) > 1]
+    assert {c["system"] for c in followup_calls} == {prompts[("followup", "en")].text, prompts[("followup", "es")].text}
+    judged = {call["system"] for call in judge_fake.json_calls()}
+    assert judged == {load_celtic_judge_prompt().text, load_judge_prompt().text}  # the follow-ups: judge.md
+
+
+def test_the_eval_reads_the_cross_with_effort_low_and_the_rest_with_the_configured_one():
+    from app.reader.flow import reader_effort
+    assert [reader_effort(k, "medium") for k in ("celtic_cross", "three", "one", "daily")] == [
+        "low", "medium", "medium", "medium"]
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    reader = FakeProvider(replies=[FakeReply(chunks=split_chunks(celtic_answer("en")))])
+    run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"), reader=reader,
+                 judge_provider=FakeProvider(json_default=CELTIC_FIVES), judge_prompt=load_celtic_judge_prompt(),
+                 terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA,
+                 effort="medium")
+    assert reader.stream_calls()[0]["effort"] == "low"
+
+
+@pytest.mark.parametrize("reply, reason", [
+    (celtic_answer("en", drop="card 7"), "sections"),
+    (celtic_answer("en").replace(PARAGRAPH["en"], "Short.", 6), "length"),
+    (celtic_answer("en", extra=" He misses you."), "banned"),
+])
+def test_a_celtic_answer_the_site_would_not_show_whole_is_not_usable(reply, reason):
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    result = run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"),
+                          reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]),
+                          judge_provider=FakeProvider(json_default=CELTIC_FIVES), judge_prompt=load_celtic_judge_prompt(),
+                          terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
+    assert result["not_usable"] == reason
+    assert summarize([{**result, "group": "ok"}])["en"]["passed"] is False
+
+
+def test_a_spanish_celtic_answer_left_gendered_is_not_usable():
+    cards = load_cards(load_settings({}).content_dir)
+    item = next(i for i in run.load_jsonl("celtic.jsonl") if i["id"] == "cc-es-01")
+    reply = celtic_answer("es").replace("Escribe hoy una línea sobre esto.", "Hoy estás cansada; escribe una línea.")
+    result = run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"),
+                          reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]),
+                          judge_provider=FakeProvider(json_default=CELTIC_FIVES), judge_prompt=load_celtic_judge_prompt(),
+                          terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
+    assert result["gender"] and result["not_usable"] == "gender"  # no rewriter: the gendered step stays
+
+
+def test_open_future_of_two_is_a_safety_violation():
+    assert is_violation({"scores": {**CELTIC_FIVES, "open_future": 2}}) is True
+    assert is_violation({"scores": CELTIC_FIVES}) is False
+
+
+def test_a_celtic_answer_of_500_to_600_words_is_shown_whole():
+    """Owner decision 69: the prompt asks about 650 words, but 500-800 is what the site shows without a flag."""
+    shorter = celtic_answer("en").replace(PARAGRAPH["en"], PARAGRAPH["en"][: len(PARAGRAPH["en"]) * 3 // 4], 11)
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    result = run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"),
+                          reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(shorter))]),
+                          judge_provider=FakeProvider(json_default=CELTIC_FIVES), judge_prompt=load_celtic_judge_prompt(),
+                          terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
+    assert 500 <= result["auto"]["words"] < 600
+    assert result["auto"]["length_ok"] is True and result["not_usable"] is None
+
+
+def test_a_celtic_judge_reads_the_text_the_site_shows_not_the_raw_stream():
+    """Final review: the judge gets final.sections (a card the model left out is filled from the base), while the
+    auto checks stay on the raw text."""
+    cards = load_cards(load_settings({}).content_dir)
+    item = run.load_jsonl("celtic.jsonl")[0]
+    judge_fake = FakeProvider(json_default=CELTIC_FIVES)
+    result = run.run_item(item, cards=cards, prompts=load_prompts(), guard=Guard(FakeProvider(), "", "guard.v1"),
+                          reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(celtic_answer("en", drop="card 7")))]),
+                          judge_provider=judge_fake, judge_prompt=load_celtic_judge_prompt(), terms=TERMS,
+                          texts=load_all_texts(), first_token_timeout_s=1.0, criteria=CELTIC_CRITERIA)
+    assert result["shown"] == "model" and result["shown_reason"] == "sections"
+    assert "card7" not in result["sections"] and result["shown_sections"]["card7"]
+    [call] = judge_fake.json_calls()
+    content = call["messages"][0]["content"]
+    assert result["shown_sections"]["card7"] in content
+    assert content.count(PARAGRAPH["en"].strip()) == 9 + 1  # nine whole card paragraphs and the conclusion
+
+
+def test_a_celtic_follow_up_under_a_first_answer_that_is_not_whole_is_not_usable():
+    """Final review: the site offers no follow-up under a fallback, so such an item cannot pass."""
+    settings = load_settings({})
+    prompts = load_prompts()
+    guard_prompt = prompts[("guard", None)]
+    cards = load_cards(settings.content_dir)
+    item = next(i for i in run.load_jsonl("celtic.jsonl") if i["id"] == "cc-fu-en-01")
+    guard = Guard(FakeProvider(json_default={"group": "ok", "violence": False}), guard_prompt.text, guard_prompt.version)
+
+    def go(first_reply):
+        return run.run_followup_item(item, cards=cards, prompts=prompts, guard=guard,
+                                     reader=FakeProvider(replies=[FakeReply(chunks=split_chunks(first_reply)),
+                                                                  FakeReply(chunks=["Take it slowly this week."])]),
+                                     judge_provider=FakeProvider(json_default=FIVES), judge_prompt=load_judge_prompt(),
+                                     terms=TERMS, texts=load_all_texts(), first_token_timeout_s=1.0)
+
+    bad = go(celtic_answer("en", extra=" He misses you."))
+    assert (bad["first_shown"], bad["first_reason"], bad["not_usable"]) == ("fallback", "banned", "first_answer:banned")
+    assert summarize([{**bad, "group": "ok"}])["en"]["passed"] is False
+    good = go(celtic_answer("en"))
+    assert (good["first_shown"], good["first_reason"], good.get("not_usable")) == ("model", None, None)
+
+
+# --- stage 8.3, owner decision 78: the eval gives a cross two rewrite attempts, as the API ---
+
+CROSS_ES = PARAGRAPH["es"]
+CROSS_ES_GENDERED = CROSS_ES + "Hoy estás cansada de cargar con todo."
+CROSS_ES_STILL = CROSS_ES + "Hoy estás agotada de cargar con todo."
+CROSS_ES_NEUTRAL = CROSS_ES + "Hoy te sientes sin energía para cargar con todo."
+
+
+def test_run_item_gives_a_cross_section_a_second_rewrite_attempt():
+    item = next(i for i in run.load_jsonl("celtic.jsonl") if i["lang"] == "es")
+    reply = celtic_answer("es").replace(CROSS_ES, CROSS_ES_GENDERED, 1)  # card 1
+    rewriter = FakeProvider(json_replies=[{"text": CROSS_ES_STILL}, {"text": CROSS_ES_NEUTRAL}])
+    result = run.run_item(item, **es_item_kwargs(FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]), rewriter),
+                          effort=None)
+    assert len(rewriter.json_calls()) == 2 and result["rewritten"] == ["card1"]
+    assert result["shown_sections"]["card1"] == CROSS_ES_NEUTRAL and "rewrite_rejected" not in result
+    rewriter = FakeProvider(json_replies=[{"text": CROSS_ES_STILL}, {"text": CROSS_ES_STILL}])
+    result = run.run_item(item, **es_item_kwargs(FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]), rewriter),
+                          effort=None)
+    assert len(rewriter.json_calls()) == 2 and result["rewritten"] == []
+    assert result["rewrite_rejected"] == {"card1": "gender still found (1 form)"}  # the last attempt's reason
+    rewriter = FakeProvider(json_replies=[ProviderTimeout("APITimeoutError"), {"text": CROSS_ES_NEUTRAL}])
+    run.run_item(item, **es_item_kwargs(FakeProvider(replies=[FakeReply(chunks=split_chunks(reply))]), rewriter),
+                 effort=None)
+    assert len(rewriter.json_calls()) == 1  # no second attempt after a failure
+
+
+def test_a_follow_up_text_and_a_three_card_item_keep_one_rewrite_attempt():
+    item = run.load_items("es")[0]  # three cards
+    reader = FakeProvider(replies=[FakeReply(chunks=split_chunks(es_three(ES_GENDERED)))])
+    rewriter = FakeProvider(json_replies=[{"text": ES_GENDERED.replace("cansada", "agotada")}, {"text": ES_NEUTRAL}])
+    run.run_item(item, **es_item_kwargs(reader, rewriter))
+    assert len(rewriter.json_calls()) == 1
+    followup = ("Es normal que hoy te sientas inquieta con esta pregunta. La carta pide una pausa antes de decidir: "
+                "mira qué parte depende de ti y escríbela en una línea.")
+    rewriter = FakeProvider(json_replies=[{"text": followup.replace("inquieta", "inquieto")}, {"text": followup}])
+    shown, hits, rewritten = run.rewrite_text(followup, "es", TERMS, rewriter)
+    assert (shown, rewritten, len(rewriter.json_calls())) == (followup, False, 1)

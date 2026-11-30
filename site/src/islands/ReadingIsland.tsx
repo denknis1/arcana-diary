@@ -12,12 +12,13 @@ import { siteApi } from '../lib/siteApi';
 import { CARD_BACK } from '../lib/deck';
 import { CLOSED, DEAL_MS, FLIP_INTERVAL_MS, crisisPayloadOf, nightReducer, transitionEvents, type NightAction, type NightState } from '../lib/nightRoom';
 import {
-  ONE_CARD_ANCHOR, buildCreateBody, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor, type PanelPage,
+  ONE_CARD_ANCHOR, TOPIC_CHOICES, buildCreateBody, cardsFor, drawLabelKey, initialKind, panelConfig, situationKey, toolFor,
+  topicKey, type PanelPage,
 } from '../lib/panel';
 import { askFollowup, restoreReading, retryFollowup, startReading, streamReading, type FlowDeps } from '../lib/readingFlow';
 import { newRequestId } from '../lib/requestId';
 import { turnstileToken } from '../lib/turnstile';
-import { SITUATIONS, type CardCount, type CrisisPayload, type Kind, type Lang, type Situation, type Tool } from '../lib/types';
+import { SITUATIONS, type CardCount, type CrisisPayload, type Kind, type Lang, type Situation, type Tool, type Topic } from '../lib/types';
 import { NightRoom } from '../components/ui/NightRoom';
 import { PlusCard } from '../components/ui/PlusCard';
 import { useSaveToDiary } from '../components/ui/useSaveToDiary';
@@ -53,13 +54,14 @@ export default function ReadingIsland({ lang, page, cardId, cardName, showBacks 
   const [kind, setKind] = useState<Kind>(config.kind);
   const [count, setCount] = useState<CardCount>(1); // yes/no: one card by default (spec 4.5 §4)
   const [situation, setSituation] = useState<Situation | null>(null);
+  const [topic, setTopic] = useState<Topic | null>(null); // the Celtic Cross: nothing picked, no topic (decision 71)
   const [question, setQuestion] = useState('');
   const [state, rawDispatch] = useReducer<NightState, NightAction>(nightReducer, CLOSED);
   const drawButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const run = useRef(0); // each draw is a run; a closed room ignores the late answers of its run
   const drawn = useRef({ at: 0, tz: undefined as string | undefined, question: '', id: '', tool: config.tool as Tool,
-    cards: cardsFor(config.kind) as CardCount, signedIn: false });
+    cards: cardsFor(config.kind), signedIn: false });
   const previous = useRef<NightState>(CLOSED);
   const inHistory = useRef(false); // the room's history entry is on top
   const shownFor = useRef(0); // the run that already sent reading_shown
@@ -174,7 +176,7 @@ export default function ReadingIsland({ lang, page, cardId, cardName, showBacks 
     if (roomIsOpen.current) return; // a bounced Enter or second click must not spend a second reading
     run.current += 1;
     const tz = timeZone();
-    const body = buildCreateBody(config, { kind, question, situation, tz, count });
+    const body = buildCreateBody(config, { kind, question, situation, tz, count, topic });
     drawn.current = { at: Date.now(), tz, question: body.question ?? '', id: '', tool: toolFor(config, kind), cards: cardsFor(kind, count), signedIn: false };
     sendEvent(analyticsEvent('draw_click', drawn.current.tool, lang, { has_question: Boolean(body.question), entry: config.entry }));
     if (!inHistory.current) {
@@ -259,6 +261,18 @@ export default function ReadingIsland({ lang, page, cardId, cardName, showBacks 
                 <button type="button" class="chip" aria-pressed={situation === s}
                   onClick={() => setSituation(situation === s ? null : s)}>
                   <CheckIcon />{d[situationKey(s)]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {config.topicChoice ? (
+          <div class="field">
+            <span id={`topic-${page}`} class="field__label">{d.topicLabel}</span>
+            <div class="chips" role="group" aria-labelledby={`topic-${page}`}>
+              {TOPIC_CHOICES.map((k) => (
+                <button type="button" class="chip" aria-pressed={topic === k} onClick={() => setTopic(topic === k ? null : k)}>
+                  <CheckIcon />{d[topicKey(k)]}
                 </button>
               ))}
             </div>

@@ -3,7 +3,9 @@
 import type { SseEvent } from './sse';
 import type { DrawnCard, ReadingView } from './types';
 
-export const SECTION_ORDER = ['headline', 'card1', 'card2', 'card3', 'synthesis', 'step', 'why'] as const;
+// stage 8.3: the Celtic Cross writes card1…card10
+export const SECTION_ORDER = ['headline', 'card1', 'card2', 'card3', 'card4', 'card5', 'card6', 'card7', 'card8', 'card9',
+  'card10', 'synthesis', 'step', 'why'] as const;
 export type SectionName = (typeof SECTION_ORDER)[number];
 export type Sections = Partial<Record<SectionName, string>>;
 
@@ -68,7 +70,7 @@ export function answerFromView(view: ReadingView): Answer {
 
 export type AnswerBlock =
   | { kind: 'headline' | 'synthesis' | 'step' | 'why'; text: string }
-  | { kind: 'card'; text: string; card: DrawnCard };
+  | { kind: 'card'; text: string; card: DrawnCard; n: number };
 
 /** What the screen shows, in order: headline, a block per drawn card, synthesis, one step, why. */
 export function answerBlocks(answer: Answer, cards: readonly DrawnCard[]): AnswerBlock[] {
@@ -76,11 +78,12 @@ export function answerBlocks(answer: Answer, cards: readonly DrawnCard[]): Answe
   for (const name of SECTION_ORDER) {
     const text = answer.sections[name]?.trim();
     if (!text) continue;
-    if (name === 'card1' || name === 'card2' || name === 'card3') {
-      const card = cards[Number(name.slice(4)) - 1];
-      if (card) blocks.push({ kind: 'card', text, card });
+    if (name.startsWith('card')) {
+      const n = Number(name.slice(4));
+      const card = cards[n - 1];
+      if (card) blocks.push({ kind: 'card', text, card, n });
     } else {
-      blocks.push({ kind: name, text });
+      blocks.push({ kind: name as Exclude<SectionName, `card${number}`>, text });
     }
   }
   return blocks;

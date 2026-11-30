@@ -3,13 +3,21 @@
 export type Lang = 'en' | 'es';
 export const LANGS: readonly Lang[] = ['en', 'es'];
 
-/** The `tool` of docs/design/analytics-events.md that the pages use (three_cards: /es/tiradas/3-cartas, stage 6). */
-export type Tool = 'home' | 'one_card' | 'yes_no' | 'love' | 'daily' | 'three_cards';
+/** The `tool` of docs/design/analytics-events.md that the pages use (three_cards: /es/tiradas/3-cartas, stage 6;
+ * celtic_cross: /spreads/celtic-cross and /es/tiradas/cruz-celta, stage 8.3). */
+export type Tool = 'home' | 'one_card' | 'yes_no' | 'love' | 'daily' | 'three_cards' | 'celtic_cross';
+
+/** A topic a person may pick (stage 8.3, owner decision 71: the Celtic Cross; the love tool sends love). The API also
+ * knows `general`, which no page sends. */
+export type Topic = 'love' | 'work' | 'self' | 'decision';
 
 /** `kind` of POST /api/readings. */
-export type Kind = 'one' | 'three' | 'yes_no' | 'card_page';
+export type Kind = 'one' | 'three' | 'yes_no' | 'card_page' | 'celtic_cross';
 
-export type Position = 'past' | 'present' | 'path' | 'card';
+/** Past, present, path (three cards); card (one card, yes/no); the Celtic Cross's ten places (stage 8.3 §3), its first
+ * being "present". */
+export type Position = 'past' | 'present' | 'path' | 'card' | 'challenge' | 'crown' | 'foundation' | 'recent_past'
+  | 'near_future' | 'self' | 'environment' | 'hopes_fears' | 'outcome';
 
 /** A yes/no answer: the reading's verdict, or one card's own vote (spec 4.5 §4). */
 export type Vote = 'yes' | 'no' | 'unclear';
@@ -53,6 +61,8 @@ export interface ReadingCreated {
   remaining: number;
   /** Stage 8.2 §2: up to 3, newest first; [] for a guest or a reading without a topic (absent from an older API). */
   earlier?: EarlierReading[];
+  /** The topic the reading was made with (the owner's view of POST /api/readings). */
+  topic?: Topic | null;
 }
 
 export interface HelpLine {
@@ -134,7 +144,7 @@ export interface CreateBody {
   lang: Lang;
   kind: Kind;
   question?: string;
-  topic?: 'love';
+  topic?: Topic;
   situation?: Situation;
   card_id?: string;
   tz?: string;

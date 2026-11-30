@@ -23,7 +23,7 @@ from app.cards import label
 from app.config import EARLIER_LIMIT, FOLLOWUP_ATTEMPTS, FOLLOWUP_LIMIT, HISTORY_LIMIT, RETRY_LIMIT, cost_usd
 from app.db import DatabaseUnavailable
 from app.reader import check, compose, rewrite
-from app.reader.engine import Chunk, run_stream
+from app.reader.engine import Chunk, Finished, run_stream
 from app.reader.finalize import finalize
 from app.reader.sections import SECTION_ORDER, Event, SectionParser
 from app.safety import content
@@ -31,7 +31,26 @@ from app.safety import content
 log = logging.getLogger("arcana.reader")
 
 READER_MAX_TOKENS = 4000
+# stage 8.3 §5: the Celtic Cross writes about 650 words (with adaptive thinking) — its own ceiling; the starting value,
+# to be set from the paid eval run
+CELTIC_MAX_TOKENS = 8000
 _END = object()
+
+
+CELTIC_EFFORT = "low"  # decision 76: the cross thinks less, so its first token fits the 15 s timeout
+
+
+def reader_effort(kind: str, default: str | None) -> str | None:
+    return CELTIC_EFFORT if kind == "celtic_cross" else default
+
+
+def reader_max_tokens(kind: str) -> int:
+    return CELTIC_MAX_TOKENS if kind == "celtic_cross" else READER_MAX_TOKENS
+
+
+def reader_rewrite_attempts(kind: str) -> int:
+    """Decision 78: a Celtic Cross section whose gender rewrite was rejected gets one more attempt; others, one."""
+    return 2 if kind == "celtic_cross" else 1
 
 
 def sse(event: str, data: dict) -> str:
@@ -293,32 +312,41 @@ def record_guard(conn, ctx, result, lang: str, day, reading_id) -> None:
         })
 
 
-def rewrite_section(ctx, lang: str, section_name: str, text: str, *, terms, reading_id=None) -> str | None:
-    """Stage 4.7: one call that rewrites a Spanish section without gendered forms for the reader (rewrite.py);
+def rewrite_section(ctx, lang: str, section_name: str, text: str, *, terms, reading_id=None,
+                    attempts: int = 1) -> str | None:
+    """Stage 4.7: a call that rewrites a Spanish section without gendered forms for the reader (rewrite.py);
     the rewritten text, or None to keep the original — English, the daily budget spent, a database or model
-    failure, or an answer that fails the checks. The call gets an llm_calls row (purpose "rewrite")."""
+    failure, or an answer that fails the checks. Each call gets an llm_calls row (purpose "rewrite").
+    Decision 78: with attempts > 1 a reply the checks rejected (the model answered) is tried again on the same
+    input, the budget checked again; a timeout or a provider failure is not."""
     if lang not in rewrite.REWRITE_LANGS:
         return None
-    try:
-        if over_budget(ctx):
+    for attempt in range(attempts):
+        try:
+            if over_budget(ctx):
+                return None
+        except DatabaseUnavailable:
             return None
-    except DatabaseUnavailable:
-        return None
-    new, outcome, max_tokens = rewrite.call_rewrite(ctx.reader, lang, text, terms)
-    try:
-        with ctx.db.connect() as conn:
-            log_call(conn, ctx, reading_id, "rewrite", ctx.reader.model, rewrite.REWRITE_VERSION, outcome, max_tokens)
-    except Exception as exc:  # the database is down, or migration 006 has not run: the answer must not break
-        log.warning("rewrite call not logged: %s", type(exc).__name__)
-    log.info("gender rewrite of %s: %s", section_name, "taken" if new else "original kept")
-    return new
+        new, outcome, max_tokens = rewrite.call_rewrite(ctx.reader, lang, text, terms)
+        try:
+            with ctx.db.connect() as conn:
+                log_call(conn, ctx, reading_id, "rewrite", ctx.reader.model, rewrite.REWRITE_VERSION, outcome,
+                         max_tokens)
+        except Exception as exc:  # the database is down, or migration 006 has not run: the answer must not break
+            log.warning("rewrite call not logged: %s", type(exc).__name__)
+        log.info("gender rewrite of %s (attempt %d): %s", section_name, attempt + 1,
+                 "taken" if new else "original kept")
+        if new or not isinstance(outcome, Finished):
+            return new
+    return None
 
 
-def rewrite_sections(ctx, lang: str, sections: dict[str, str], terms, reading_id=None) -> dict[str, str]:
-    """rewrite_section for each section at once (one call each, in parallel): {section: new text} for those
-    rewritten."""
+def rewrite_sections(ctx, lang: str, sections: dict[str, str], terms, reading_id=None,
+                     attempts: int = 1) -> dict[str, str]:
+    """rewrite_section for each section at once (in parallel): {section: new text} for those rewritten."""
     def one(name: str) -> str | None:
-        return rewrite_section(ctx, lang, name, sections[name], terms=terms, reading_id=reading_id)
+        return rewrite_section(ctx, lang, name, sections[name], terms=terms, reading_id=reading_id,
+                               attempts=attempts)
 
     names = list(sections)
     if len(names) <= 1:
@@ -383,15 +411,17 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
     if not claimed:
         yield sse("error", {"reason": "in_progress"})
         return
-    prompt = ctx.prompts[("reader", lang)]
+    prompt = ctx.prompts[(compose.reader_prompt_name(kind), lang)]  # stage 8.3: the Celtic Cross has its own
+    max_tokens = reader_max_tokens(kind)
     yield _meta(ctx, reading, prompt.version, False)
     parser, outcome = SectionParser(), None
     if not spent:
         excerpts = ctx.cards.excerpts(reading["cards"], lang, reading["topic"])
         messages = compose.reader_messages(reading, excerpts, verdict_label(ctx, reading), history,
                                            compose.card_votes(reading, ctx.cards))
-        for item in run_stream(ctx.reader, prompt.text, messages, READER_MAX_TOKENS,
-                               ctx.settings.first_token_timeout_s):
+        effort = reader_effort(kind, ctx.settings.reader_effort)
+        for item in run_stream(ctx.reader, prompt.text, messages, max_tokens, ctx.settings.first_token_timeout_s,
+                               effort=effort):
             if isinstance(item, Chunk):
                 for event in parser.feed(item.text):
                     if "crisis" not in parser.seen:  # the safety net: nothing after [[crisis]] is shown
@@ -409,7 +439,8 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
     live = check.live_terms(ctx.terms, lang, reading["guard_group"])
     try:
         final, rewritten = rewrite.rewrite_answer(
-            final, streamed, lang, lambda todo: rewrite_sections(ctx, lang, todo, live, reading["id"]))
+            final, streamed, lang, lambda todo: rewrite_sections(ctx, lang, todo, live, reading["id"],
+                                          reader_rewrite_attempts(kind)))
     except Exception:  # Fable review I4: nothing after the stream may lose the finished answer
         log.exception("gender rewrite failed: the answer stays as written")
         rewritten = {}
@@ -423,8 +454,7 @@ def _reading_events(ctx, reading: dict, cf_country: str | None, tz: str | None) 
             else:
                 repo.save_answer(conn, reading["id"], final.answer, final.shown, ctx.reader.model, prompt.version)
             if outcome is not None:
-                log_call(conn, ctx, reading["id"], "reader", ctx.reader.model, prompt.version, outcome,
-                         READER_MAX_TOKENS)
+                log_call(conn, ctx, reading["id"], "reader", ctx.reader.model, prompt.version, outcome, max_tokens)
     except DatabaseUnavailable as exc:
         log.error("reading stream: the answer was not saved: %s", exc)  # stage 4.4b §9
         release_claim(ctx, reading["id"])  # nothing was saved: the next stream may write the answer

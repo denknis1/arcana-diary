@@ -34,14 +34,16 @@ class Failed:
 
 
 def run_stream(provider, system: str, messages: list[dict], max_tokens: int, first_token_timeout: float,
-               idle_timeout: float = IDLE_TIMEOUT_S) -> Iterator[Chunk | Finished | Failed]:
+               idle_timeout: float = IDLE_TIMEOUT_S, effort: str | None = None) -> Iterator[Chunk | Finished | Failed]:
     """Chunk… then exactly one Finished or Failed. A late worker is told to stop and its output is dropped."""
     q: queue.Queue = queue.Queue()
     stop = threading.Event()
 
     def worker() -> None:
         try:
-            for item in provider.stream(system, messages, max_tokens):
+            # effort: a per-call override of the provider's own (stage 8.3, decision 76); None = as before
+            extra = {"effort": effort} if effort is not None else {}
+            for item in provider.stream(system, messages, max_tokens, **extra):
                 if stop.is_set():
                     return
                 q.put(("item", item))

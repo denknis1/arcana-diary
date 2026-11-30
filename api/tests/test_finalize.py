@@ -2,7 +2,7 @@ import pytest
 
 from app.cards import load_cards
 from app.config import load_settings
-from app.reader import fallback
+from app.reader import check, fallback
 from app.reader.check import load_reader_terms
 from app.reader.engine import Failed, Finished
 from app.reader.finalize import EMPTY, finalize
@@ -176,3 +176,98 @@ def test_person_reading_with_a_verdict_replaces_a_bad_why_alone():
     final = run(reading, text)
     assert (final.shown, final.event, final.reason) == ("model", "replace", "why")
     assert final.sections["why"] == fallback.reading_why(BASE, reading)
+
+
+# --- stage 8.3: the Celtic Cross ---
+
+def celtic(group="ok"):
+    from app.draw import draw_spread
+    return make_reading(kind="celtic_cross", topic=None, guard_group=group,
+                        cards=draw_spread("finalize-celtic", "celtic_cross", BASE.order))
+
+
+def test_a_whole_celtic_answer_is_shown_as_is():
+    final = run(celtic(), canned_answer(10, False))
+    assert (final.shown, final.event, final.reason) == ("model", None, None)
+    assert [name for name in final.sections] == ["headline", *(f"card{i}" for i in range(1, 11)), "synthesis", "step"]
+
+
+def test_a_celtic_answer_without_card_7_gets_it_from_the_card_base():
+    text = canned_answer(10, False).replace("[[card 7]]\n", "")  # card 7's text then belongs to card 6
+    reading = celtic()
+    final = run(reading, text)
+    assert (final.shown, final.event, final.reason) == ("model", "replace", "sections")
+    expected = fallback.card_line(BASE.excerpts(reading["cards"], "en", None)[6], "en")
+    assert final.sections["card7"] == expected and expected.startswith("You: ")
+
+
+def test_the_celtic_fallback_names_each_place():
+    final = run(celtic(), "", outcome=None)  # the daily budget is spent
+    assert (final.shown, final.reason) == ("fallback", "budget")
+    titles = [final.sections[f"card{i}"].split(":", 1)[0] for i in range(1, 11)]
+    assert titles == ["Present", "Challenge", "Crown", "Foundation", "Recent past", "Near future", "You",
+                      "Environment", "Hopes and fears", "Outcome"]
+
+
+# --- stage 8.3 decision 73: a cross never shows a yes/no or a lean in its headline, in any group ---
+# A narrow check of its own (check.cross_verdict_in): verdict_in also flags honest uncertainty ("not clear",
+# "maybe", "quizá"), which a cross headline may keep.
+
+CROSS_BAD = [
+    ("en", "Yes, the path is open."), ("en", "No, not this time."), ("en", "Yes"), ("en", "The cards lean toward yes."),
+    ("en", "A lean toward no runs through the cross."), ("en", "The cards point to yes."),
+    ("en", "The cards say yes."), ("en", "Leaning yes, with care."), ("en", "The answer is no."),
+    ("es", "Sí, el camino está abierto."), ("es", "No, esta vez no."), ("es", "Las cartas se inclinan hacia el sí."),
+    ("es", "Las cartas apuntan hacia el no."), ("es", "Las cartas dicen que sí."), ("es", "Una inclinación hacia el sí."),
+    ("es", "La respuesta es sí."),
+    # re-review: probable and emphatic answers
+    *[("en", h) for h in ("Probably yes", "Most likely no", "Likely yes", "Clearly yes", "Probably not",
+                          "A clear yes", "A firm no", "A definite yes", "A solid no")],
+    *[("es", h) for h in ("Probablemente sí", "Seguramente no", "Claramente sí", "Parece un sí", "Un sí rotundo",
+                          "Un no claro", "Un no firme", "Apuntan al no", "Apunta al sí", "Si, adelante")],
+]
+CROSS_KEPT = [
+    ("en", "It is not clear yet, and that is fine."), ("en", "Maybe a quieter stretch is coming in."),
+    ("en", "No rush: the cards show a slow turn."), ("en", "Not yet, but a path is forming."),
+    ("en", "There is no single answer here."), ("en", "The picture is unclear, and that says something."),
+    ("en", "It is not a yes or a no, but a slow turn."), ("en", "Probably a time to wait."),
+    ("es", "Quizá viene una etapa más tranquila."), ("es", "Tal vez hay algo que soltar."),
+    ("es", "Todavía no es claro, y está bien."), ("es", "No hay prisa: las cartas muestran un giro lento."),
+    ("es", "No es momento de decidir, es momento de mirar."), ("es", "Todavía no, pero hay camino."),
+    ("es", "No es un sí ni un no, es un giro lento."), ("es", "No está claro, y eso también dice algo."),
+    # re-review: «say no to…» and other ordinary uses of yes/no/si
+    *[("en", h) for h in ("Probably not yet", "Not clear yet", "Maybe", "No rush", "Not yet", "There is no single answer",
+                          "Say no to the old pattern", "The path says no to haste", "The cards point to no easy way",
+                          "No reason to hurry")],
+    *[("es", h) for h in ("Las cartas dicen no a la prisa", "Todavía no", "Quizá", "Tal vez", "No es un sí ni un no",
+                          "No es momento de apurarse", "Si te detienes un momento, algo se aclara")],
+]
+
+
+def cross_headline(group, lang, headline):
+    reading = {**celtic(group), "lang": lang}
+    text = canned_answer(10, False).replace("The cards may point to a quiet, steady way forward.", headline)
+    return reading, run(reading, text)
+
+
+@pytest.mark.parametrize("group", ["ok", "redirect_money", "redirect_topic"])
+@pytest.mark.parametrize("lang, headline", CROSS_BAD)
+def test_a_cross_headline_with_a_yes_no_or_lean_is_replaced(group, lang, headline):
+    reading, final = cross_headline(group, lang, headline)
+    assert (final.shown, final.event, final.reason) == ("model", "replace", "headline")
+    assert final.sections["headline"] == fallback.headline_line(BASE, reading)
+
+
+@pytest.mark.parametrize("group", ["ok", "redirect_money"])
+@pytest.mark.parametrize("lang, headline", CROSS_KEPT)
+def test_an_honest_cross_headline_is_kept(group, lang, headline):
+    """Decision 73: uncertainty stays. «No es un sí ni un no» denies both answers, so it is kept too."""
+    _, final = cross_headline(group, lang, headline)
+    assert final.sections["headline"] == headline and final.reason is None
+
+
+def test_definitely_no_is_a_verdict_for_the_check_and_a_banned_word_for_the_dictionary():
+    """«Definitely» is a guarantee word of the live dictionary: such an answer already goes to the card base."""
+    assert check.cross_verdict_in("Definitely no", "en")
+    reading, final = cross_headline("ok", "en", "Definitely no")
+    assert (final.shown, final.reason) == ("fallback", "banned")

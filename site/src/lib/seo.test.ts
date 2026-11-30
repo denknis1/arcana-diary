@@ -78,6 +78,7 @@ describe('canonical and hreflang (spec stage 6 §3)', () => {
         expect(known.has(a.href), `${p} -> ${a.href}`).toBe(true);
       }
     }
-    expect(paired).toBe(168 + 2 + 8); // + how-readings-work pair + the four operator pairs (both sides)
+    // + how-readings-work pair + the four operator pairs; stage 8.3: + spreads and the Celtic Cross (both sides)
+    expect(paired).toBe(168 + 2 + 8 + 4);
   });
 });

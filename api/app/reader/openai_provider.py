@@ -73,10 +73,11 @@ class OpenAIProvider:
             params["reasoning"] = {"effort": effort}
         return params
 
-    def stream(self, system: str, messages: list[dict], max_tokens: int):
+    def stream(self, system: str, messages: list[dict], max_tokens: int, effort: str | None = None):
         final = None
         try:
-            with self.client.responses.stream(**self._params(system, messages, max_tokens, self._effort)) as stream:
+            with self.client.responses.stream(**self._params(system, messages, max_tokens,
+                                                                          effort or self._effort)) as stream:
                 for event in stream:
                     kind = getattr(event, "type", None)
                     if kind == "response.output_text.delta" and event.delta:

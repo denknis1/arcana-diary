@@ -39,8 +39,8 @@ PINNED = {"L-EN-04": "rule"}
 NEIGHBORS_SECTION = "card-nav"
 NIGHT_TEST = "site/src/components/ui/NightRoom.test.tsx"
 DAILY_TEST = "site/src/islands/DailyIsland.test.tsx"
-ISLAND_TESTS = {row: NIGHT_TEST for row in ("L-EN-01", "L-EN-02", "L-EN-03", "L-EN-31", "L-EN-32", "L-ES-01", "L-ES-02",
-                                            "L-ES-03", "L-ES-04", "L-ES-23", "L-ES-26")} | {"L-EN-15": DAILY_TEST,
+ISLAND_TESTS = {row: NIGHT_TEST for row in ("L-EN-01", "L-EN-02", "L-EN-03", "L-EN-31", "L-EN-32", "L-EN-41", "L-ES-01",
+                                            "L-ES-02", "L-ES-03", "L-ES-04", "L-ES-23", "L-ES-26", "L-ES-35")} | {"L-EN-15": DAILY_TEST,
                                                                                           "L-ES-15": DAILY_TEST}
 # A launch row an island does not draw yet, with the owner's reason. Empty: "Save to diary" on the Card of the Day
 # (L-EN-16, L-ES-16) moved to V1.1 (owner decision 42, 24.11.2026); saving at launch is the reading's (L-EN-32, L-ES-26).

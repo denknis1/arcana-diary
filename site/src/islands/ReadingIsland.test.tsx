@@ -186,3 +186,36 @@ describe('ReadingIsland: the 18+ and terms line under the draw button (legal rev
     expect(root.querySelector('.consent-line a')).toBeNull();
   });
 });
+
+
+describe('ReadingIsland: the Celtic Cross topic buttons (stage 8.3, owner decision 71)', () => {
+  const chips = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLButtonElement>('[aria-labelledby="topic-celtic_cross"] button'));
+
+  it('shows four optional topics above the question; a second tap on the picked one clears it', async () => {
+    const { root } = await mount(<ReadingIsland lang="en" page="celtic_cross" />);
+    expect(byText(root, 'Your topic — optional')).toBeTruthy();
+    expect(chips(root).map((b) => [b.textContent, b.getAttribute('aria-pressed'), b.type])).toEqual([
+      ['Love', 'false', 'button'], ['Work', 'false', 'button'], ['Yourself', 'false', 'button'], ['A decision', 'false', 'button']]);
+    const field = root.querySelector('input[type="text"]')!;
+    expect(chips(root)[0].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // above it
+    await click(chips(root)[1]);
+    expect(chips(root).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false']);
+    await click(chips(root)[1]);
+    expect(chips(root).every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
+  });
+
+  it('sends the picked topic with the cross, and no topic when none is picked', async () => {
+    const spy = vi.spyOn(fakeApi, 'createReading');
+    const first = await mount(<ReadingIsland lang="es" page="celtic_cross" />);
+    expect(chips(first.root).map((b) => b.textContent)).toEqual(['Amor', 'Trabajo', 'Sobre ti', 'Una decisión']);
+    await click(chips(first.root)[2]);
+    await click(byText(first.root, 'Echar la cruz celta', 'button'));
+    await waitFor(() => spy.mock.calls.length === 1);
+    expect(spy.mock.calls[0][0]).toMatchObject({ lang: 'es', kind: 'celtic_cross', topic: 'self' });
+    first.unmount();
+    const second = await mount(<ReadingIsland lang="es" page="celtic_cross" />);
+    await click(byText(second.root, 'Echar la cruz celta', 'button'));
+    await waitFor(() => spy.mock.calls.length === 2);
+    expect(spy.mock.calls[1][0]).not.toHaveProperty('topic');
+  });
+});
