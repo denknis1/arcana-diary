@@ -15,7 +15,7 @@
       "heading": "How to choose a spread",
       "paragraphs": [
         "Begin with the kind of question, not with a number of cards. A quick look at one thing needs a single card. A situation with a history reads well across three. A choice a yes or a no could settle wants a lean. Love has its own spread, and a day with no question has its own card. One question with many sides, say a move that touches work and home, fits the ten places of the Celtic Cross.",
-        "Then think about the time you have. One card can be read in a minute and three in a few; the Celtic Cross wants an unhurried sitting, because its value lies in reading ten places against one another.",
+        "Then think about the time you have. The Celtic Cross wants an unhurried sitting, because its value lies in reading ten places against one another. Online, a single card and the cross each count as one reading, so choose by the question, not to save readings.",
         "If tarot is new to you, start with one card, for a question or each morning, and move to three once the pictures feel familiar. Whatever the layout, decide what each place means before you shuffle."
       ]
     },
@@ -23,7 +23,7 @@
       "id": "one-card",
       "heading": "One card: a quick look",
       "paragraphs": [
-        "A single card answers one narrow question: what to keep in mind today, how to open a hard talk. With no places to track, the reading rests on one picture, the gentlest way in for a beginner.",
+        "A single card answers one narrow question: what to keep in mind today, how to open a hard talk. With no places to track, the reading rests on one picture, the easiest spread there is and the gentlest way in for a beginner.",
         "With your own deck, keep the question in mind while you mix. Any shuffle will do: overhand, riffle, or a slow swirl of the cards face down on the table. If you want reversals, flip half the deck end over end before mixing. Stop when it feels right and turn over the top card.",
         "On screen the site shuffles all 78 cards for you, and the reader ties the card to your question in a few plain sentences."
       ]
@@ -32,8 +32,8 @@
       "id": "three-cards",
       "heading": "Three cards: a story in time",
       "paragraphs": [
-        "Three cards in a row turn a question into a short story. Here the places are past, the forces that brought you to this point; present, what is moving now; and where it's heading, the direction things take if you change nothing. That last place is a possibility you can still alter, never a fixed end.",
-        "The row of three comes in many versions: many readers keep it and rename the places, which is why published lists of three-card spreads run long. Choose one set, write the three names down, and hold to them for that reading.",
+        "Three cards in a row are a simple way to turn a question into a short story. Here the places are past, the forces that brought you to this point; present, what is moving now; and where it's heading, the direction things take if you change nothing. That last place is a possibility you can still alter, never a fixed end.",
+        "The row of three comes in many versions: many readers keep it and rename the places, for instance situation, obstacle and advice. Choose one set, write the three names down, and hold to them for that reading.",
         "With your own deck, shuffle, lay three cards from left to right, and read them first as one sentence, then one by one. Online, this is the main reading of the site: write your question, or skip it and draw."
       ]
     },
@@ -67,7 +67,7 @@
       "id": "celtic-cross",
       "heading": "Celtic Cross: ten cards for one question",
       "paragraphs": [
-        "The Celtic Cross is the classic long spread. A. E. Waite set it out in The Pictorial Key to the Tarot (1911): six cards form a cross, and four more stand in a line beside it, laid from the bottom up (pp. 299–303). Each place looks at the question from its own side, from what crosses it and what lies beneath it to your hopes and fears.",
+        "The Celtic Cross is the classic long spread. A. E. Waite set it out in The Pictorial Key to the Tarot (1911): six cards form a cross, and four more stand in a line beside it, laid from the bottom up (pp. 299–303). With your own deck, shuffle and cut, lay the cross first and then the line of four, and read each place as one side of the question, from what crosses it and what lies beneath it to your hopes and fears. The ten places and their order are on the Celtic Cross page.",
         "It suits one question with many sides, when you have time to read slowly. The Outcome is read as where the present line leads if nothing changes: a possibility you can still move, not a verdict. Online, the cross is free, counts as one of your daily readings, and can take an optional topic."
       ]
     }
@@ -108,7 +108,7 @@
     {
       "q": "different tarot spreads",
       "source": "[Ahrefs] 700",
-      "answered_in": "how-to-choose"
+      "answered_in": "capsule"
     },
     {
       "q": "beginner tarot spreads",
