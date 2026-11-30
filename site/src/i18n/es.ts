@@ -412,6 +412,7 @@ export const es: Dict = {
   spreadLinkLove: 'Haz una tirada de amor', // L-ES-31
   spreadLinkDaily: 'Ve tu carta del día', // L-ES-32
   spreadLinkCeltic: 'Echar la cruz celta', // L-ES-33
+  spreadLinkYesNoCards: 'Ve los significados de las cartas', // L-ES-36
   celticThreeLink: 'Prueba una tirada de 3 cartas', // L-ES-34
   topicLabel: 'Tu tema (opcional)', // decisión 71: los botones de tema de la cruz (sus nombres: navLove, topicWork…)
 };

@@ -18,8 +18,8 @@ interface Props {
   pageKey: PageKey;
   current?: PageKey;
   items?: readonly LdItem[];
-  /** A link of the stage 2 matrix at the end of a block (stage 8.3: the spreads overview), by block id. */
-  links?: Readonly<Record<string, { href: string; text: string }>>;
+  /** The links of the stage 2 matrix at the end of a block (stage 8.3: the spreads overview), by block id. */
+  links?: Readonly<Record<string, { href: string; text: string } | readonly { href: string; text: string }[]>>;
 }
 
 const { lang, pageKey, current, items, links } = Astro.props;

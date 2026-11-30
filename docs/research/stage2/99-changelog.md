@@ -98,5 +98,5 @@
 - `page-map-en.csv`, `page-map-es.csv`, `hreflang.csv`: EN-100 `/spreads`, EN-101 `/spreads/celtic-cross`, ES-097
   `/es/tiradas`, ES-098 `/es/tiradas/cruz-celta` — волна `V1.1` → `запуск`, крошки заданы; ES-099 — родитель ES-097,
   крошки `ES-097>ES-099`.
-- `links-en.csv`, `links-es.csv`: L-EN-27, L-ES-22 → `запуск`; новые L-EN-33…41, L-ES-27…35.
+- `links-en.csv`, `links-es.csv`: L-EN-27, L-ES-22 → `запуск`; новые L-EN-33…42, L-ES-27…36 (L-EN-42 и L-ES-36 — второй адрес блока «да или нет» в обзоре схем).
 - `tools/research/structure_hreflang.py`: `LAUNCH_CLUSTERS` 89 → 91. `validate_structure.py` — OK.

@@ -412,6 +412,7 @@ export const en = {
   spreadLinkLove: 'Do a love reading', // L-EN-37
   spreadLinkDaily: 'Get your Card of the Day', // L-EN-38
   spreadLinkCeltic: 'Lay out the Celtic Cross', // L-EN-39
+  spreadLinkYesNoCards: 'See the yes or no cards', // L-EN-42
   celticThreeLink: 'Try a three-card reading', // L-EN-40
   topicLabel: 'Your topic — optional', // owner decision 71: the cross's topic buttons (their names are navLove, topicWork…)
 };

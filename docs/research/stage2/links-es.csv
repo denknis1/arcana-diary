@@ -34,3 +34,4 @@ L-ES-32,ES-097,ES-004,действие,Что на сегодня?,Ve tu carta d
 L-ES-33,ES-097,ES-098,действие,Хочу глубокий расклад,Echar la cruz celta,cruz celta|diez cartas,запуск,блок схемы в обзоре; этап 8.3
 L-ES-34,ES-098,ES-099,действие,Хочу расклад попроще,Prueba una tirada de 3 cartas,3 cartas|pregunta rápida,запуск,блок «cuándo usarla»; этап 8.3
 L-ES-35,ES-098,@drawn,подробность,Что эта карта значит вообще?,{card_name} — significado completo,{card_name}|significado|posición,запуск,после ответа креста под каждой из 10 карт; этап 8.3
+L-ES-36,ES-097,ES-012,подробность,Как найти эти карты?,Ve los significados de las cartas,cartas|sí o no|significado,запуск,"блок «sí o no» в обзоре: второй адрес блока (после L-ES-30); списка да/нет в ES нет, ведёт хаб значений; этап 8.3"

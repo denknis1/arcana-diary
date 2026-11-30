@@ -40,3 +40,4 @@ L-EN-38,EN-100,EN-006,действие,Что на сегодня?,Get your Card
 L-EN-39,EN-100,EN-101,действие,Хочу глубокий расклад,Lay out the Celtic Cross,celtic cross|ten cards,запуск,блок схемы в обзоре; этап 8.3
 L-EN-40,EN-101,EN-001,действие,Хочу расклад попроще,Try a three-card reading,three cards|quick question,запуск,блок «когда подходит крест»; этап 8.3
 L-EN-41,EN-101,@drawn,подробность,Что эта карта значит вообще?,{card_name} — full meaning,{card_name}|meaning|position,запуск,после ответа креста под каждой из 10 карт; этап 8.3
+L-EN-42,EN-100,EN-009,подробность,Как найти эти карты?,See the yes or no cards,yes or no|cards|list,запуск,блок «да или нет» в обзоре: второй адрес блока (после L-EN-36); этап 8.3
