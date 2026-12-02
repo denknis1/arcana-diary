@@ -173,6 +173,18 @@ expect "/es/diario/nada" "$(status /es/diario/nada)" 404
 expect "/es/diario/nada — страница 404 ES" "$(html_lang /es/diario/nada)" '<html lang="es"'
 expect "/diary/nope" "$(status /diary/nope)" 404
 expect "/diary/nope — страница 404 EN" "$(html_lang /diary/nope)" '<html lang="en"'
+# этап 8.4: страница владельца /admin — открывается (данные даёт только API), noindex и no-store, как дневник;
+# её нет в sitemap.xml и robots.txt; /api/admin/* идёт к API без изменений
+expect "/admin" "$(status /admin)" 200
+expect "/admin — X-Robots-Tag" "$(robots /admin)" "noindex, nofollow"
+expect "/admin — Cache-Control" "$(cache /admin)" "no-store"
+expect "/admin — Referrer-Policy" "$(referrer /admin)" "same-origin"
+expect "/admin — meta robots" "$("${CURL[@]}" "$URL/admin" | grep -c 'name="robots" content="noindex, nofollow"')" 1
+expect "/admin/ → /admin" "$(moved_to /admin/)" "308 $URL/admin"
+expect "sitemap.xml без /admin" "$("${CURL[@]}" "$URL/sitemap.xml" | grep -c '/admin<')" 0
+expect "robots.txt не называет /admin" "$("${CURL[@]}" "$URL/robots.txt" | grep -ci 'admin')" 0
+expect "/api/admin/summary идёт к API" "$("${CURL[@]}" "$URL/api/admin/summary")" "api-404"
+
 # /api/* идёт к API раньше этих правил, 404 API проходит без изменений
 expect "/api/ с заглушкой: 404 API без изменений" "$(status /api/limits)" 404
 expect "/api/ тело ответа API" "$("${CURL[@]}" "$URL/api/limits")" "api-404"

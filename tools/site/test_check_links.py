@@ -236,3 +236,12 @@ def test_a_leading_roman_numeral_of_the_deck_is_skipped_but_not_a_word_of_those_
     assert check_links.text_is(link("XVIII The Moon"), "the moon")
     assert not check_links.text_is(link("Ill omen"), "omen")
     assert not check_links.text_is(link("Vivid dreams"), "dreams")
+
+
+def test_the_admin_page_is_not_checked_and_nothing_links_to_it(tmp_path):
+    """Stage 8.4 §3, §6: /admin is a service page — its own links are skipped; a link to it from a page is a problem."""
+    write(tmp_path, "admin.html", '<a href="/nope">x</a>')
+    write(tmp_path, "index.html", "")
+    assert all_href_problems(Site(tmp_path)) == []
+    write(tmp_path, "index.html", '<a href="/admin">x</a>')
+    assert all_href_problems(Site(tmp_path)) == ["/: href /admin links to a service page that must stay unlinked"]

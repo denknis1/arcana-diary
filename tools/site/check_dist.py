@@ -8,7 +8,8 @@ draws a reading loads the sign-in library at start (spec 4.4b §3); the markup f
 script can see (markup_problems: one link per address in <main> outside <nav>, aria-current in the footer, link text
 that does not run words together, the review date of a card page in <time datetime>).
 
-The pages are the language pairs of site/src/data/pairs.json, the two 404 pages and the four private pages; Astro
+The pages are the language pairs of site/src/data/pairs.json, the two 404 pages and the five private pages (the
+owner's /admin since stage 8.4: noindex, out of sitemap.xml, EN only); Astro
 writes one file per page (build.format "file"): / → index.html, /es → es.html, /cards/x → cards/x.html. A service
 page is hidden while its text has a placeholder without a value in site/src/data/facts.json (owner decision 35; the
 same rule as site/src/lib/textPages.ts).
@@ -31,7 +32,7 @@ SITE_URL = "https://arcanadiary.com"
 # a robots.txt rule that closes the whole site: "Disallow: /" (or "/*"), any case and spacing
 DISALLOW_ALL = re.compile(r"^\s*disallow\s*:\s*/\*?\s*$", re.I | re.M)
 EXTRA = ("/404", "/es/404")
-PRIVATE = ("/diary", "/es/diario", "/account", "/es/cuenta")  # noindex, outside hreflang.csv
+PRIVATE = ("/diary", "/es/diario", "/account", "/es/cuenta", "/admin")  # noindex, outside hreflang.csv; /admin: 8.4
 DATA_FILES = ("data/daily-en.json", "data/daily-es.json", "sitemap.xml", "robots.txt", "sw.js")  # sw.js: stage 8.1
 # = SERVICE_PAGE_IDS of site/src/lib/textPages.ts
 SERVICE_PAGE_IDS = frozenset({"about", "contact", "how-readings-work", "privacy", "terms", "sobre-nosotros", "contacto",

@@ -5,7 +5,8 @@ text of a child element or a text node of the link, a leading Roman numeral allo
 the menu and the footer do not satisfy a row. A row that starts in a section (ES-093: /es/cartas/{slug_es}#amor,
 L-EN-04 in #rule, previous/next in #card-nav) needs its link inside the element with that id. A {suit_name} row needs the
 #fragment of the hub's own suit block for that card. Every <a href> of <main>, header and footer must be canonical and
-live (no 404, no query, no trailing slash, the #fragment is an id of the target). Context terms are reported, not
+live (no 404, no query, no trailing slash, the #fragment is an id of the target); the owner's /admin (stage 8.4) is
+not checked and no page may link to it. Context terms are reported, not
 enforced: "terms: L-EN-21 1/2" lists the rows whose links have fewer than 2 of their terms in a 350-character window.
 
 Listed, not checked: rows whose links an island draws after a reading or on the Card of the Day — to "@drawn",
@@ -46,6 +47,8 @@ ISLAND_TESTS = {row: NIGHT_TEST for row in ("L-EN-01", "L-EN-02", "L-EN-03", "L-
 # (L-EN-16, L-ES-16) moved to V1.1 (owner decision 42, 24.11.2026); saving at launch is the reading's (L-EN-32, L-ES-26).
 NOT_BUILT: dict[str, str] = {}
 WINDOW = 350
+# stage 8.4 §3, §6: the owner's page is a service page — its own links are not checked, and no page may link to it
+SERVICE_PAGES = {"/admin"}
 ZONES = {"main", "header", "footer"}
 SKIP_TEXT = {"script", "style"}
 INLINE = {"a", "b", "i", "em", "strong", "span", "small", "abbr", "mark", "sup", "sub"}
@@ -333,7 +336,7 @@ def all_href_problems(site: Site) -> list[str]:
         rel = file.relative_to(site.dist).as_posix()
         path = "/" if rel == "index.html" else "/" + rel[:-5]
         page = site.page(path)
-        if page is None:
+        if page is None or path in SERVICE_PAGES:
             continue
         for link in page.found:
             href = link["href"]
@@ -347,6 +350,9 @@ def all_href_problems(site: Site) -> list[str]:
                     target = path
             else:
                 continue  # mailto:, tel:, external sites
+            if target in SERVICE_PAGES:
+                problems.append(f"{path}: href {href} links to a service page that must stay unlinked")
+                continue
             if "?" in target or (len(target) > 1 and target.endswith("/")) or target.endswith(".html") or "//" in target:
                 problems.append(f"{path}: href {href} is not canonical (no query, trailing slash or .html)")
                 continue
