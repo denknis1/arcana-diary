@@ -3,6 +3,7 @@ import base64
 import json
 import logging
 import os
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -103,6 +104,8 @@ class Settings:
     vapid_public_key: str   # stage 8.1: its public half, given to the browser
     vapid_subject: str      # stage 8.1: who sends (RFC 8292 "sub"), an https address or mailto:
     push_job_interval_s: float  # stage 8.1: how often the reminder job looks for due subscriptions; 0 — off
+    admin_user_ids: frozenset[uuid.UUID]  # stage 8.4 §3: accounts that see /api/admin/*; empty — the admin is off
+    admin_cloudflare_url: str  # stage 8.4 §4.3: the Web Analytics dashboard linked from the admin page; "" — no link
 
 
 def _bool(value: str) -> bool:
@@ -153,6 +156,29 @@ def _public_key(value: str) -> str:
     log.error("SUPABASE_ANON_KEY is not the public key (not sb_publishable_… nor a JWT whose role is 'anon'): not used, "
               "sign-in stays off — set the anon / publishable key (api/README.md)")
     return ""
+
+
+def _admin_ids(value: str) -> frozenset[uuid.UUID]:
+    """Stage 8.4 §3: account ids (UUID) separated by commas; empty — the admin is off. A part that is not a UUID stops
+    the API with its position only (the value is not printed: a pasted e-mail would land in the log)."""
+    ids = set()
+    for position, part in enumerate((p.strip() for p in value.split(",")), start=1):
+        if not part:
+            continue
+        try:
+            ids.add(uuid.UUID(part))
+        except ValueError:
+            raise ValueError(f"ADMIN_USER_IDS: item {position} is not an account id (a UUID from Supabase → "
+                             f"Authentication → Users)") from None
+    return frozenset(ids)
+
+
+def _https_url(name: str, value: str) -> str:
+    """Stage 8.4 §4.3: an https address or nothing — the page puts it into a link."""
+    url = value.strip()
+    if url and not url.startswith("https://"):
+        raise ValueError(f"{name} must start with https://")
+    return url
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -210,6 +236,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         vapid_public_key=env.get("VAPID_PUBLIC_KEY") or "",
         vapid_subject=env.get("VAPID_SUBJECT") or "https://arcanadiary.com",
         push_job_interval_s=float(env.get("PUSH_JOB_INTERVAL_S") or 600),
+        admin_user_ids=_admin_ids(env.get("ADMIN_USER_IDS") or ""),
+        admin_cloudflare_url=_https_url("ADMIN_CLOUDFLARE_URL", env.get("ADMIN_CLOUDFLARE_URL") or ""),
     )
 
 

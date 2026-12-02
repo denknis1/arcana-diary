@@ -61,6 +61,8 @@ READER_PROVIDER=fake DATABASE_URL=postgresql://postgres:dev@127.0.0.1:55432/post
 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` | пусто | ключи напоминаний в браузере (Web Push, этап 8.1); их дописывает в `deploy/.env` скрипт `deploy/gen-vapid.sh`, не печатая; пусто, испорчено или не пара — напоминания выключены (строка в журнале без ключа), API работает |
 | `VAPID_SUBJECT` | `https://arcanadiary.com` | кто шлёт напоминания (поле `sub` VAPID): адрес сайта или `mailto:` |
 | `PUSH_JOB_INTERVAL_S` | `600` | как часто задача напоминаний ищет подписки, у которых наступил их час; `0` — выключить |
+| `ADMIN_USER_IDS` | пусто | этап 8.4: номера аккаунтов (UUID из Supabase → Authentication → Users) через запятую, которым открыты `/api/admin/*`; пусто — админка выключена (все получают `404`). Не UUID — API не стартует (в ошибке номер позиции, не значение). Вписывает владелец сам |
+| `ADMIN_CLOUDFLARE_URL` | пусто | этап 8.4: адрес панели Cloudflare Web Analytics для ссылки «Посетители — в Cloudflare»; только `https://…`, иначе API не стартует; пусто — ссылки нет |
 | `CONTENT_DIR`, `BANNED_TERMS_PATH`, `MIGRATIONS_DIR` | пути в репозитории | в образе заданы в `api/Dockerfile` |
 
 **Памятка по выкладке (юридическая вычитка 24.11.2026, В7):** смена `READER_PROVIDER` = правка privacy/privacidad (`content/pages/en/privacy.json`, `content/pages/es/privacidad.json`: блоки «short» и «ai» называют Anthropic) и проверка строки `provider_disclosure` в `api/app/safety/texts.*.json` в тот же день. Пока политика называет Anthropic, переменная должна оставаться `claude`.

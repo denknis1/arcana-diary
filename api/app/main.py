@@ -14,7 +14,7 @@ from app.config import Settings, load_settings
 from app.context import build_context
 from app.db import DatabaseUnavailable
 from app.housekeeping import run_background
-from app.routes import account, auth_config, claim, daily, diary, events, followups, insights, plus, push, readings
+from app.routes import account, admin, auth_config, claim, daily, diary, events, followups, insights, plus, push, readings
 from app.routes import limits as limits_routes
 from app.routes.common import check_token
 
@@ -107,6 +107,8 @@ def create_app(settings: Settings | None = None, *, reader=None, guard_provider=
     app.include_router(auth_config.router, dependencies=API_AUTH)
     app.include_router(push.router, dependencies=API_AUTH)
     app.include_router(insights.router, dependencies=API_AUTH)
+    # stage 8.4 §3: without check_token — a bad token must look like an unknown address (404), not 401
+    app.include_router(admin.router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

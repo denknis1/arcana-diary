@@ -44,6 +44,9 @@ def test_every_api_route_checks_a_bearer_token_first(api):
     for route in api.app.routes:
         if not isinstance(route, APIRoute) or not route.path.startswith("/api/"):
             continue
+        if route.path.startswith("/api/admin/"):  # stage 8.4 §3: hidden as an unknown address (test_api_admin_access)
+            assert api.client.request(sorted(route.methods)[0], route.path, headers=bad).status_code == 404
+            continue
         path = route.path.replace("{reading_id}", str(uuid.uuid4()))
         for method in sorted(route.methods):
             response = api.client.request(method, path, headers=bad, json={})

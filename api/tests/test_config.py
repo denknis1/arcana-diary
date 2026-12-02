@@ -172,3 +172,36 @@ def test_browser_reminders_are_off_by_default_and_run_every_ten_minutes():
                        "PUSH_JOB_INTERVAL_S": "0"})
     assert (s.vapid_private_key, s.vapid_public_key, s.vapid_subject, s.push_job_interval_s) == (
         "p", "q", "mailto:x@example.com", 0.0)
+
+
+# --- stage 8.4 §3, §4.3: who sees the admin page, and its Cloudflare link ---
+import uuid  # noqa: E402
+
+OWNER = "8b2d0000-0000-4000-8000-0000000000aa"
+
+
+def test_the_admin_is_off_by_default():
+    s = load_settings({})
+    assert s.admin_user_ids == frozenset() and s.admin_cloudflare_url == ""
+    assert load_settings({"ADMIN_USER_IDS": " , "}).admin_user_ids == frozenset()
+
+
+def test_admin_user_ids_are_read_as_uuids():
+    other = "8b2d0000-0000-4000-8000-0000000000bb"
+    s = load_settings({"ADMIN_USER_IDS": f" {OWNER} ,{other.upper()}, "})
+    assert s.admin_user_ids == frozenset({uuid.UUID(OWNER), uuid.UUID(other)})
+
+
+@pytest.mark.parametrize("value", ["owner@example.com", f"{OWNER},42", OWNER[:-1]])
+def test_a_bad_admin_user_id_stops_the_api_without_printing_it(value):
+    with pytest.raises(ValueError, match="ADMIN_USER_IDS: item") as caught:
+        load_settings({"ADMIN_USER_IDS": value})
+    assert "example.com" not in str(caught.value)
+
+
+def test_the_cloudflare_link_is_https_or_nothing():
+    url = "https://dash.cloudflare.com/abc/web-analytics"
+    assert load_settings({"ADMIN_CLOUDFLARE_URL": f" {url} "}).admin_cloudflare_url == url
+    for bad in ("http://dash.cloudflare.com", "javascript:alert(1)"):
+        with pytest.raises(ValueError, match="ADMIN_CLOUDFLARE_URL"):
+            load_settings({"ADMIN_CLOUDFLARE_URL": bad})
