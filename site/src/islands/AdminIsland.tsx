@@ -43,14 +43,14 @@ function NotFound() {
   );
 }
 
-function Choice<K extends string>({ label, options, value, onChoose }: {
-  label: string; options: ReadonlyArray<readonly [K, string]>; value: K; onChoose: (key: K) => void;
+function Choice<K extends string>({ label, options, value, onChoose, disabled }: {
+  label: string; options: ReadonlyArray<readonly [K, string]>; value: K; onChoose: (key: K) => void; disabled?: boolean;
 }) {
   return (
     <div class="chips" role="group" aria-label={label}>
       {options.map(([key, text]) => (
         <button key={key} type="button" class="chip chip--day" aria-pressed={key === value ? 'true' : 'false'}
-          onClick={() => onChoose(key)}>{text}</button>
+          disabled={disabled} onClick={() => onChoose(key)}>{text}</button>
       ))}
     </div>
   );
@@ -286,7 +286,7 @@ function Quality({ data }: { data: Summary }) {
 
 function Skeleton() {
   return (
-    <div class="admin-tiles" aria-busy="true" aria-label="Загрузка">
+    <div class="admin-tiles" role="status" aria-busy="true" aria-label="Загрузка">
       {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} class="admin-tile admin-tile--skeleton" />)}
     </div>
   );
@@ -324,6 +324,7 @@ export default function AdminIsland({ fetchFn }: { fetchFn?: FetchFn }) {
   useEffect(() => { void load(period, lang, true); }, []);
   useEffect(() => {
     if (status === 'ready') document.title = ADMIN_TITLE;
+    if (status === 'hidden') document.title = t('en').notFoundTitle; // the 404 text carries the 404 title too
   }, [status]);
 
   if (status === 'hidden') return <NotFound />;
@@ -345,8 +346,8 @@ export default function AdminIsland({ fetchFn }: { fetchFn?: FetchFn }) {
     <div class="admin" lang="ru">
       <h1 class="admin__title">Админка</h1>
       <div class="admin__controls">
-        <Choice label="Период" options={PERIODS} value={period} onChoose={choosePeriod} />
-        <Choice label="Язык сайта" options={LANGS} value={lang} onChoose={chooseLang} />
+        <Choice label="Период" options={PERIODS} value={period} onChoose={choosePeriod} disabled={editing} />
+        <Choice label="Язык сайта" options={LANGS} value={lang} onChoose={chooseLang} disabled={editing} />
         {data ? <p class="muted">{spanLabel(data.period.now)} против {spanLabel(data.period.prev)} · дни по UTC</p> : null}
       </div>
       {status === 'failed' ? (
@@ -367,8 +368,8 @@ export default function AdminIsland({ fetchFn }: { fetchFn?: FetchFn }) {
               <Tile label="Цена одного гадания, $" pair={data.tiles.cost_per_reading_usd} write={formatUsd} note={ALL_LANGS} />
               <Tile label="Полная стоимость, $" pair={data.tiles.total_usd} write={formatUsd} note={ALL_LANGS} />
             </div>
-            {data.cloudflare_url ? (
-              <p><a href={data.cloudflare_url} target="_blank" rel="noopener noreferrer">Посетители — в Cloudflare</a></p>
+            {data.cloudflare_url && /^https:\/\//.test(data.cloudflare_url) ? (
+              <p><a class="admin-link" href={data.cloudflare_url} target="_blank" rel="noopener noreferrer">Посетители — в Cloudflare</a></p>
             ) : null}
           </Section>
           <Money data={data} costs={costs} onEdit={() => setEditing(true)} />

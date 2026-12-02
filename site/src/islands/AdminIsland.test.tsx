@@ -146,3 +146,48 @@ describe('the costs form on the admin page (stage 8.4 §2.7)', () => {
     await waitFor(() => byText(root, 'This card fell out of the deck'));
   });
 });
+
+describe('the admin page: polish after the final review', () => {
+  it('the Cloudflare link is a 44 px control', async () => {
+    const { root } = await open(serve({}), (r) => byText(r, 'Посетители — в Cloudflare', 'a'));
+    expect(byText(root, 'Посетители — в Cloudflare', 'a').classList.contains('admin-link')).toBe(true);
+  });
+
+  it('a Cloudflare address that is not https gives no link', async () => {
+    const bad: Summary = { ...summaryFixture(), cloudflare_url: 'javascript:alert(1)' };
+    const { root } = await open(serve({ 'GET /api/admin/summary': () => jsonResponse(200, bad) }),
+      (r) => byText(r, 'Показано гаданий'));
+    expect(queryText(root, 'Посетители — в Cloudflare')).toBeNull();
+    expect(root.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
+  it('a 404 after the page was shown resets the title', async () => {
+    const served = serve({ 'PUT /api/admin/costs': () => jsonResponse(404, NOT_FOUND) });
+    const { root } = await open(served, (r) => byText(r, 'Изменить', 'button'));
+    expect(document.title).toBe(ADMIN_TITLE);
+    await click(byText(root, 'Изменить', 'button'));
+    await submit(root.querySelector('form')!);
+    await waitFor(() => byText(root, 'This card fell out of the deck'));
+    expect(document.title).toBe('Page not found — Arcana Diary');
+  });
+
+  it('the period and language choices are disabled while the costs form is open, and the draft stays', async () => {
+    const served = serve({});
+    const { root } = await open(served, (r) => byText(r, 'Изменить', 'button'));
+    await click(byText(root, 'Изменить', 'button'));
+    await typeInto(root.querySelector('#cost-0-usd')!, '35');
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.admin__controls .chip'));
+    expect(chips.length).toBeGreaterThan(0);
+    expect(chips.every((chip) => chip.disabled)).toBe(true);
+    await click(byText(root, '30 дней', 'button'));
+    expect((root.querySelector('#cost-0-usd') as HTMLInputElement).value).toBe('35');
+    expect(summaryCalls(served)).toHaveLength(1);
+  });
+
+  it('the loading skeleton is announced as a status', async () => {
+    const served = routeFetch({ 'GET /api/admin/summary': () => new Promise<never>(() => {}) as never,
+      'GET /api/admin/costs': () => jsonResponse(200, COSTS) });
+    const { root } = await mount(<AdminIsland fetchFn={served.fetch} />);
+    expect(root.querySelector('[role="status"][aria-busy="true"]')).not.toBeNull();
+  });
+});
