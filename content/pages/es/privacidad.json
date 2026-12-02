@@ -3,7 +3,7 @@
   "page_id": "privacidad",
   "lang": "es",
   "url": "/es/privacidad",
-  "status": "reviewed",
+  "status": "draft",
   "title": "Aviso de privacidad",
   "description": "Qué datos guarda Arcana Diary, para qué, quién los recibe (incluido el proveedor de IA), cuánto tiempo y cómo descargarlos o borrarlos. Léelo antes de entrar.",
   "h1": "Aviso de privacidad",
@@ -66,7 +66,7 @@
       "id": "contador",
       "heading": "Contador de eventos y registros del servicio",
       "paragraphs": [
-        "Nuestro contador anota eventos como “se abrió una herramienta”, “se mostró la lectura”, “se marcó la carta del día”, “se abrió el resumen” o “se escribió el resumen del mes”, con el idioma de la página, la herramienta, el día y la hora, y unos pocos valores fijos: si se escribió una pregunta, cuántas cartas salieron, cuánto tardó en aparecer la lectura, el método de acceso, tu respuesta a “¿Se cumplió?”, si tenías sesión iniciada y dónde se marcó la carta del día, nunca esa marca, tu línea ni el texto de un resumen. No guarda dirección IP, cookie, número de cuenta o de dispositivo, ni el texto de ninguna pregunta.",
+        "Nuestro contador anota eventos como “se abrió una herramienta”, “se mostró la lectura”, “se marcó la carta del día”, “se abrió el resumen” o “se escribió el resumen del mes”, con el idioma de la página, la herramienta, el día y la hora, y unos pocos valores fijos: si se escribió una pregunta, cuántas cartas salieron, cuánto tardó en aparecer la lectura, el método de acceso, tu respuesta a “¿Se cumplió?”, si tenías sesión iniciada y dónde se marcó la carta del día, nunca esa marca, tu línea ni el texto de un resumen. No guarda dirección IP, cookie, número de cuenta o de dispositivo, ni el texto de ninguna pregunta. También contamos las visitas a las páginas con Cloudflare Web Analytics. No usa cookies ni crea un perfil tuyo; ve la dirección de la página, el sitio de procedencia y el país.",
         "De cada llamada al modelo de IA registramos para qué lectura fue, su propósito, el modelo, los tiempos, la cantidad de texto enviado y recibido (tokens), el costo y cómo terminó, pero ningún texto. Ese registro dura 90 días. La revisión automática de preguntas solo conserva conteos diarios por idioma y grupo, sin texto, durante 365 días. Nuestro propio servidor está configurado sin registros de visitas a las páginas y nunca escribe el texto de las preguntas en sus registros técnicos."
       ]
     },
