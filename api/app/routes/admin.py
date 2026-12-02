@@ -15,6 +15,7 @@ import json
 import logging
 from datetime import timezone
 
+import anyio.from_thread
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
@@ -91,12 +92,12 @@ def get_costs(request: Request):
 
 
 @router.put("/costs")
-async def put_costs(request: Request):
+def put_costs(request: Request):  # a plain def: the sign-in key fetch and the DB write run in the threadpool
     ctx = get_ctx(request)
     if admin_user(ctx, request) is None:
         return hidden()
     try:
-        items, budget = costs.parse_costs(json.loads(await request.body()))
+        items, budget = costs.parse_costs(json.loads(anyio.from_thread.run(request.body)))
     except ValueError as exc:  # bad JSON (JSONDecodeError) or a broken rule (CostsInvalid)
         fields = exc.fields if isinstance(exc, costs.CostsInvalid) else ["body"]
         return respond(422, {"reason": "invalid", "fields": fields})
@@ -108,6 +109,7 @@ async def put_costs(request: Request):
 
 # Last: any other method or address under /api/admin answers as an unknown address too (no 405 that would show
 # that /api/admin/costs exists).
+@router.api_route("", methods=OTHER_METHODS, include_in_schema=False)  # /api/admin itself: no 307 to the slash form
 @router.api_route("/{rest:path}", methods=OTHER_METHODS, include_in_schema=False)
-def anything_else(rest: str):
+def anything_else(rest: str = ""):
     return hidden()

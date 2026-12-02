@@ -109,3 +109,16 @@ def test_the_reader_timings_refusals_fallbacks_and_redirects(db):
                                 "person": {"now": 0, "prev": 1}, "crisis": {"now": 1, "prev": 0}}
     assert en["redirects"]["crisis"] == {"now": 0, "prev": 0}
     assert en["latency_ms"] == got["latency_ms"]  # no language in llm_calls: the filter does not apply
+
+
+def test_a_rolled_day_hides_the_live_readings_of_that_day_under_every_language(db):
+    with db.connect() as conn:
+        conn.execute("INSERT INTO readings_daily (day, lang, kind, answer_shown, n) VALUES"
+                     " ('2026-11-15', 'en', 'three', 'model', 2)")
+        for lang in ("en", "en", "en", "es", "es"):
+            reading(conn, D(2026, 11, 15), lang=lang)  # live rows of the rolled day: not counted again
+        reading(conn, D(2026, 11, 16), lang="es")      # a day without a rolled row: the live rows fill it
+        reading(conn, D(2026, 11, 16), lang="en")
+        assert queries.shown(conn, WEEK, "all") == {"model": 4}  # 2 rolled + 2 live of the 16th
+        assert queries.shown(conn, WEEK, "en") == {"model": 3}
+        assert queries.shown(conn, WEEK, "es") == {"model": 1}   # the live Spanish rows of the 15th stay hidden
