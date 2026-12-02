@@ -31,7 +31,7 @@ def test_split_sql():
 def test_migrate_creates_tables_with_rls_and_no_policies(fresh_db):
     assert migrate(fresh_db, MIGRATIONS) == ["001_init", "002_accounts", "003_guard_source", "004_events",
                                            "005_request_ids", "006_rewrite_purpose", "007_remind_click",
-                                           "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+                                           "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         rows = conn.execute("SELECT relname, relrowsecurity FROM pg_class"
                             " WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'").fetchall()
@@ -319,7 +319,7 @@ def test_002_applies_over_001_and_keeps_the_readings(fresh_db):
     with fresh_db.connect() as conn:
         insert_001_reading(conn, reading)
     assert migrate(fresh_db, MIGRATIONS) == ["002_accounts", "003_guard_source", "004_events", "005_request_ids",
-                                             "006_rewrite_purpose", "007_remind_click", "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+                                             "006_rewrite_purpose", "007_remind_click", "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         row = conn.execute("SELECT user_id, outcome, outcome_at, note, note_updated_at FROM readings WHERE id = %s",
                            (reading["id"],)).fetchone()
@@ -334,7 +334,7 @@ def test_003_applies_over_002_and_leaves_the_old_rows_without_a_source(fresh_db)
     with fresh_db.connect() as conn:
         insert_001_reading(conn, reading)
     assert migrate(fresh_db, MIGRATIONS) == ["003_guard_source", "004_events", "005_request_ids", "006_rewrite_purpose",
-                                             "007_remind_click", "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+                                             "007_remind_click", "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         column = conn.execute("SELECT is_nullable, column_default FROM information_schema.columns"
                               " WHERE table_name = 'readings' AND column_name = 'guard_source'").fetchone()
@@ -424,7 +424,7 @@ def test_the_tests_refuse_a_supabase_database():
 def test_004_applies_over_003(fresh_db):
     apply_up_to(fresh_db, "001_init", "002_accounts", "003_guard_source")  # the live database after stage 4.3
     assert migrate(fresh_db, MIGRATIONS) == ["004_events", "005_request_ids", "006_rewrite_purpose", "007_remind_click",
-                                             "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+                                             "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         security = conn.execute("SELECT relrowsecurity FROM pg_class WHERE relname = 'events'").fetchone()
         names = {r["indexname"] for r in conn.execute("SELECT indexname FROM pg_indexes WHERE tablename = 'events'")}
@@ -453,7 +453,7 @@ def test_005_applies_over_004_and_leaves_the_old_rows_without_a_number(fresh_db)
         conn.execute("INSERT INTO followups (id, reading_id, n, question, created_at) VALUES (%s, %s, 1, 'Q?', %s)",
                      (uuid.uuid4(), reading["id"], T0))
     assert migrate(fresh_db, MIGRATIONS) == ["005_request_ids", "006_rewrite_purpose", "007_remind_click",
-                                             "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+                                             "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         columns = conn.execute("SELECT table_name, is_nullable, column_default FROM information_schema.columns"
                                " WHERE column_name = 'request_id' ORDER BY table_name").fetchall()
@@ -516,7 +516,7 @@ def test_007_applies_over_006_keeps_the_events_and_takes_remind_click(fresh_db):
     insert = ("INSERT INTO events (day, name, tool, lang, params, created_at) VALUES (%s, %s, %s, 'en', '{}', %s)")
     with fresh_db.connect() as conn:
         conn.execute(insert, (T0.date(), "plus_view", None, T0))
-    assert migrate(fresh_db, MIGRATIONS) == ["007_remind_click", "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+    assert migrate(fresh_db, MIGRATIONS) == ["007_remind_click", "008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         conn.execute(insert, (T0.date(), "remind_click", "daily", T0))
         names = [r["name"] for r in conn.execute("SELECT name FROM events ORDER BY name")]
@@ -539,7 +539,7 @@ def test_008_applies_over_007_keeps_the_readings_and_allows_a_person_verdict(fre
             with conn.transaction():
                 repo.insert_reading(conn, make_reading(kind="yes_no", cards=one, verdict="yes",
                                                        guard_group="redirect_person"))
-    assert migrate(fresh_db, MIGRATIONS) == ["008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+    assert migrate(fresh_db, MIGRATIONS) == ["008_person_verdict", "009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     after = make_reading(kind="yes_no", cards=one, verdict="yes", guard_group="redirect_person")
     with fresh_db.connect() as conn:
         repo.insert_reading(conn, after)
@@ -561,7 +561,7 @@ def test_009_applies_over_008_keeps_the_guest_draws_and_the_old_insert(fresh_db)
     guest = uuid.uuid4()
     with fresh_db.connect() as conn:
         repo.record_daily_draw(conn, guest, T0.date(), "major-18-moon", False)
-    assert migrate(fresh_db, MIGRATIONS) == ["009_daily_journal", "010_month_summaries", "011_celtic_cross"]
+    assert migrate(fresh_db, MIGRATIONS) == ["009_daily_journal", "010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         repo.record_daily_draw(conn, guest, T0.date(), "cups-02-two", True)  # the same day again: nothing
         rows = conn.execute("SELECT guest_id, user_id, day, card_id, felt, note, noted_at FROM daily_draws").fetchall()
@@ -654,7 +654,7 @@ def test_010_applies_over_009_and_keeps_the_calls_and_events(fresh_db):
     with fresh_db.connect() as conn:
         conn.execute(call, ("rewrite", T0))
         conn.execute(event, (T0.date(), "daily_felt", T0))
-    assert migrate(fresh_db, MIGRATIONS) == ["010_month_summaries", "011_celtic_cross"]
+    assert migrate(fresh_db, MIGRATIONS) == ["010_month_summaries", "011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         conn.execute(call, ("summary", T0))
         for name in ("insights_view", "summary_create", "earlier_open", "earlier_signin_click"):
@@ -728,7 +728,7 @@ def test_011_applies_over_010_and_keeps_the_readings_and_events(fresh_db):
     with fresh_db.connect() as conn:
         insert_001_reading(conn, make_reading())
         conn.execute(event, (T0.date(), "three_cards", T0))
-    assert migrate(fresh_db, MIGRATIONS) == ["011_celtic_cross"]
+    assert migrate(fresh_db, MIGRATIONS) == ["011_celtic_cross", "012_admin"]
     with fresh_db.connect() as conn:
         insert_001_reading(conn, make_reading(kind="celtic_cross", cards=CROSS))
         conn.execute(event, (T0.date(), "celtic_cross", T0))
@@ -756,3 +756,58 @@ def test_011_a_celtic_cross_never_has_a_verdict(db):
         insert_001_reading(conn, make_reading(kind="celtic_cross", cards=CROSS))
         with pytest.raises(psycopg.errors.CheckViolation):
             conn.execute("UPDATE readings SET verdict = 'yes'")
+
+
+# --- stage 8.4: migration 012 (spec 2026-12-01 stage 8.4 §5.1) ---
+from datetime import datetime, timezone  # noqa: E402
+
+BEFORE_012 = (*BEFORE_011, "011_celtic_cross")
+LLM_CALL = ("INSERT INTO llm_calls (purpose, model, tokens_in, tokens_out, cost_usd, created_at)"
+            " VALUES (%s, %s, %s, %s, %s, %s)")
+
+
+def test_012_applies_over_011_and_fills_the_daily_totals_of_finished_days(fresh_db):
+    """The live database after stage 8.3: the finished days of llm_calls and readings become daily totals; today's
+    rows (the database's own today, UTC) stay for the live count."""
+    apply_up_to(fresh_db, *BEFORE_012)
+    day = T0.date()  # 20.11.2026, a finished day
+    with fresh_db.connect() as conn:
+        for purpose, model, t_in, t_out, cost in (("reader", "claude-haiku-5-5", 100, 50, 0.000035),
+                                                  ("reader", "claude-haiku-5-5", 200, 80, 0.00006),
+                                                  ("guard", "claude-haiku-5-5", 30, None, None)):
+            conn.execute(LLM_CALL, (purpose, model, t_in, t_out, cost, T0))
+        conn.execute(LLM_CALL, ("reader", "claude-haiku-5-5", 1, 1, 1, datetime.now(timezone.utc)))  # today: not yet
+        insert_001_reading(conn, make_reading())
+        insert_001_reading(conn, make_reading(lang="es"))
+        conn.execute("UPDATE readings SET answer_shown = 'fallback' WHERE lang = 'es'")
+        insert_001_reading(conn, make_reading(now=datetime.now(timezone.utc)))  # today: not yet
+    assert migrate(fresh_db, MIGRATIONS) == ["012_admin"]
+    with fresh_db.connect() as conn:
+        llm = conn.execute("SELECT day, purpose, model, calls, tokens_in, tokens_out, cost_usd::float AS usd"
+                           " FROM llm_daily ORDER BY purpose").fetchall()
+        readings = conn.execute("SELECT day, lang, kind, answer_shown, n FROM readings_daily ORDER BY lang").fetchall()
+    assert llm == [
+        {"day": day, "purpose": "guard", "model": "claude-haiku-5-5", "calls": 1, "tokens_in": 30, "tokens_out": 0,
+         "usd": 0.0},
+        {"day": day, "purpose": "reader", "model": "claude-haiku-5-5", "calls": 2, "tokens_in": 300, "tokens_out": 130,
+         "usd": 0.000095}]
+    assert readings == [{"day": day, "lang": "en", "kind": "three", "answer_shown": "none", "n": 1},
+                        {"day": day, "lang": "es", "kind": "three", "answer_shown": "fallback", "n": 1}]
+
+
+def test_012_runs_again_without_harm(fresh_db):
+    migrate(fresh_db, MIGRATIONS)
+    with fresh_db.connect() as conn:
+        for statement in split_sql((MIGRATIONS / "012_admin.sql").read_text(encoding="utf-8")):
+            conn.execute(statement)
+
+
+def test_012_fixed_costs_refuse_a_bad_row(db):
+    insert = "INSERT INTO fixed_costs (name, usd_month, from_day, to_day, position) VALUES (%s, %s, %s, %s, 0)"
+    with db.connect() as conn:
+        conn.execute(insert, ("VPS", 12.5, date(2026, 11, 1), None))
+    for row in (("", 1, date(2026, 11, 1), None), ("x" * 61, 1, date(2026, 11, 1), None),
+                ("VPS", -1, date(2026, 11, 1), None), ("VPS", 1, date(2026, 11, 2), date(2026, 11, 1))):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with db.connect() as conn:
+                conn.execute(insert, row)

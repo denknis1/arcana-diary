@@ -60,6 +60,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       PUSH_JOB_INTERVAL_S: ${PUSH_JOB_INTERVAL_S:-}
+      # stage 8.4: the owner's admin page — account ids (UUID, comma-separated; empty — off) and the Web Analytics link
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+      ADMIN_CLOUDFLARE_URL: ${ADMIN_CLOUDFLARE_URL:-}
 
 volumes:
   caddy_data:

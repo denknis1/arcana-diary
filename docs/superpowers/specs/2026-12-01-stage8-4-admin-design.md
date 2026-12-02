@@ -207,11 +207,12 @@ advertising or analytics» и одинаковое поведение при Do 
 - Политика конфиденциальности EN и ES: в разделе о счётчике событий добавляется одна фраза (черновик, окончательный
   текст — на проверку владельцу до выкладки):
   - EN: «We also count page views with Cloudflare Web Analytics. It sets no cookies and builds no profile of you; it
-    sees the page address, the referring site and the country.»
+    sees the page address, the referring site, the country and how fast the page loaded.»
   - ES: «También contamos las visitas a las páginas con Cloudflare Web Analytics. No usa cookies ni crea un perfil
-    tuyo; ve la dirección de la página, el sitio de procedencia y el país.»
+    tuyo; ve la dirección de la página, el sitio de procedencia, el país y qué tan rápido cargó la página.»
   - Утверждения о том, что собирает Cloudflare, перед выкладкой сверяются с документацией Cloudflare; расхождение —
-    правится текст, а не замалчивается.
+    правится текст, а не замалчивается. 02.12.2026: по материалам Cloudflare счётчик ещё замеряет скорость загрузки
+    страницы — владелец решил дописать её в обе фразы.
 - Обещание «no cookies for advertising or analytics» остаётся верным.
 - Порядок: сначала выкладывается фраза в политике, потом владелец включает счётчик.
 - Проверка после включения — на живом сайте: на главной есть скрипт `static.cloudflareinsights.com/beacon.min.js`,

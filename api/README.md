@@ -61,6 +61,8 @@ READER_PROVIDER=fake DATABASE_URL=postgresql://postgres:dev@127.0.0.1:55432/post
 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` | пусто | ключи напоминаний в браузере (Web Push, этап 8.1); их дописывает в `deploy/.env` скрипт `deploy/gen-vapid.sh`, не печатая; пусто, испорчено или не пара — напоминания выключены (строка в журнале без ключа), API работает |
 | `VAPID_SUBJECT` | `https://arcanadiary.com` | кто шлёт напоминания (поле `sub` VAPID): адрес сайта или `mailto:` |
 | `PUSH_JOB_INTERVAL_S` | `600` | как часто задача напоминаний ищет подписки, у которых наступил их час; `0` — выключить |
+| `ADMIN_USER_IDS` | пусто | этап 8.4: номера аккаунтов (UUID из Supabase → Authentication → Users) через запятую, которым открыты `/api/admin/*`; пусто — админка выключена (все получают `404`). Не UUID — API не стартует (в ошибке номер позиции, не значение). Вписывает владелец сам |
+| `ADMIN_CLOUDFLARE_URL` | пусто | этап 8.4: адрес панели Cloudflare Web Analytics для ссылки «Посетители — в Cloudflare»; только `https://…`, иначе API не стартует; пусто — ссылки нет |
 | `CONTENT_DIR`, `BANNED_TERMS_PATH`, `MIGRATIONS_DIR` | пути в репозитории | в образе заданы в `api/Dockerfile` |
 
 **Памятка по выкладке (юридическая вычитка 24.11.2026, В7):** смена `READER_PROVIDER` = правка privacy/privacidad (`content/pages/en/privacy.json`, `content/pages/es/privacidad.json`: блоки «short» и «ai» называют Anthropic) и проверка строки `provider_disclosure` в `api/app/safety/texts.*.json` в тот же день. Пока политика называет Anthropic, переменная должна оставаться `claude`.
@@ -301,6 +303,30 @@ legal o de seguridad.». Промпты `reader.*.v8`, `followup.*.v8`: в perso
   `deploy/build-site.sh`, потом остальные контейнеры и проверка индексации. `POST /api/events` до миграции 011
   (инструмент `celtic_cross` не проходит старый CHECK) отвечает `503`, не `500`.
 - Событие `cards_revealed` принимает `cards_count` 10; `tool` — `celtic_cross`. Новых событий нет.
+
+## Админка владельца (этап 8.4)
+
+Спецификация — `docs/superpowers/specs/2026-12-01-stage8-4-admin-design.md`, план —
+`docs/superpowers/plans/2026-12-01-stage8-4-admin.md`.
+
+- Доступ: `/api/admin/*` отвечают только аккаунтам из `ADMIN_USER_IDS`. Всем остальным — нет токена, плохой или
+  истёкший токен, анонимная сессия, чужой аккаунт, вход выключен, ключи входа недоступны, список пуст — ровно то же, что
+  неизвестный адрес API: `404 {"detail": "Not Found"}`; никаких `401`/`403`/`405`/`422`. Поэтому роутер подключён без
+  `check_token` (`app/main.py`), параметры и тело читаются только после проверки, а другие методы и адреса под
+  `/api/admin/` отвечают так же. Ответы — `Cache-Control: no-store`, как у всего `/api/*`.
+- `GET /api/admin/summary?period=today|7d|30d|month|prev_month&lang=all|en|es` (по умолчанию `7d`, `all`) — все блоки
+  страницы одним ответом (`app/admin/queries.py`); другое значение — `422 {"reason": "invalid", "fields": [...]}`.
+  Каждое число — пара `{"now", "prev"}`; только числа и подписи (тест белого списка ключей
+  `tests/test_api_admin_summary.py`).
+- `GET` / `PUT /api/admin/costs` — постоянные расходы и бюджет на ИИ в месяц; `PUT` заменяет всё в одной транзакции;
+  нарушенные правила формы (`app/admin/costs.py`) — `422` со списком полей (`items.0.name` и т. п.).
+- Миграция `012_admin`: `fixed_costs`, `admin_settings`, `llm_daily`, `readings_daily` (защита строк, без политик) и
+  первое заполнение дневных итогов из `llm_calls` и `readings` за все завершённые дни; повторяема.
+- Дневные итоги: `housekeeping.rollup_daily` в начале каждой чистки пересчитывает 3 последних завершённых дня UTC
+  (удалить и вставить в одной транзакции) — до удаления старых `llm_calls`. Деньги и запасные ответы за день берутся из
+  итога дня, а день без итога (сегодня; вчера, пока чистка не прошла) — прямо из `llm_calls` / `readings`. Итоги
+  хранятся без срока: в них нет ничего личного.
+- Админка не вызывает модель.
 
 ## Ограничения, о которых надо помнить
 

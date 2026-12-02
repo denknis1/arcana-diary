@@ -27,7 +27,7 @@ PLAN = {
         "yes-no-cards": ("/yes-no/cards", 900, 1200, True), "love": ("/love", 1000, 1300, False),
         "cards": ("/cards", 1000, 1300, True), "major-arcana": ("/cards/major-arcana", 1200, 1500, True),
         "about": ("/about", 400, 900, None), "how-readings-work": ("/how-readings-work", 800, 1500, None),
-        "contact": ("/contact", 80, 400, None), "privacy": ("/privacy", 1200, 3000, None),
+        "contact": ("/contact", 80, 400, None), "privacy": ("/privacy", 1200, 3400, None),
         "terms": ("/terms", 1000, 2500, None),
         # stage 8.3: the spreads overview (a hub with a capsule) and the Celtic Cross (a tool page)
         "spreads": ("/spreads", 900, 1200, True), "celtic-cross": ("/spreads/celtic-cross", 1200, 1500, False),
@@ -39,7 +39,7 @@ PLAN = {
         "arcanos-mayores": ("/es/cartas/arcanos-mayores", 1800, 2200, True),
         "sobre-nosotros": ("/es/sobre-nosotros", 400, 900, None),
         "como-funcionan-las-lecturas": ("/es/como-funcionan-las-lecturas", 800, 1500, None),
-        "contacto": ("/es/contacto", 80, 400, None), "privacidad": ("/es/privacidad", 1200, 3000, None),
+        "contacto": ("/es/contacto", 80, 400, None), "privacidad": ("/es/privacidad", 1200, 3400, None),
         "terminos": ("/es/terminos", 1000, 2500, None),
         # etapa 8.3: el panorama de tiradas (con cápsula) y la cruz celta (página-herramienta)
         "tiradas": ("/es/tiradas", 1000, 1300, True), "cruz-celta": ("/es/tiradas/cruz-celta", 1300, 1600, False),

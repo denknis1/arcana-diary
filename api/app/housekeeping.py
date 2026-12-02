@@ -6,12 +6,14 @@
   stage 8.1: guest cards of the day after 60 days, guest browser reminders 90 days after the last visit (an
   account's cards and reminders stay until the account is deleted);
 - freeing follow-ups cut by a restart (no answer, stale) and giving paid ones back to their owner;
+- stage 8.4: before the cleanup, the daily totals of the admin page (llm_daily, readings_daily) for the last 3
+  finished UTC days (rollup_daily);
 - the card-of-the-day job (app.daily.daily_loop);
 - stage 8.1: the morning reminder job (app.push.push_loop), only with VAPID keys in deploy/.env.
 """
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from app import limits, repo
 from app.daily import daily_loop
@@ -31,6 +33,34 @@ KEEP_WAITLIST_DAYS = 365      # Plus waitlist requests: 12 months (stage 4.9)
 KEEP_TOMBSTONE_DAYS = 1       # follow-up crisis tombstones: owner decision 22.11.2026
 KEEP_DELETED_ACCOUNTS_DAYS = 8  # longer than the longest Supabase access token (7 days): stage 4.3 §8
 MIGRATE_RETRY_S = 30.0
+ROLLUP_DAYS = 3               # stage 8.4 §5.2: the daily totals of the last 3 finished UTC days are recomputed each run
+
+# stage 8.4 §5.2: one finished UTC day per row; the same grouping as migration 012's first fill
+LLM_ROLLUP = ("INSERT INTO llm_daily (day, purpose, model, calls, tokens_in, tokens_out, cost_usd)"
+              " SELECT (created_at AT TIME ZONE 'UTC')::date, purpose, model, count(*), coalesce(sum(tokens_in), 0),"
+              " coalesce(sum(tokens_out), 0), coalesce(sum(cost_usd), 0) FROM llm_calls"
+              " WHERE created_at >= %s AND created_at < %s GROUP BY 1, 2, 3")
+READINGS_ROLLUP = ("INSERT INTO readings_daily (day, lang, kind, answer_shown, n)"
+                   " SELECT (created_at AT TIME ZONE 'UTC')::date, lang, kind, coalesce(answer_shown, 'none'), count(*)"
+                   " FROM readings WHERE created_at >= %s AND created_at < %s GROUP BY 1, 2, 3, 4")
+
+
+def rollup_daily(db: Database, now: datetime) -> dict[str, int]:
+    """Stage 8.4 §5.2: recompute llm_daily and readings_daily for the last ROLLUP_DAYS finished UTC days — delete
+    those days and insert them again, in one transaction. A missed run is caught up by the next one; a repeated run
+    changes nothing. Runs before delete_expired, so a day is totalled while its llm_calls rows are still there."""
+    today = now.astimezone(timezone.utc).date()
+    first = today - timedelta(days=ROLLUP_DAYS)
+    since = datetime.combine(first, time(0), tzinfo=timezone.utc)
+    until = datetime.combine(today, time(0), tzinfo=timezone.utc)
+    with db.connect() as conn:
+        conn.execute("DELETE FROM llm_daily WHERE day >= %s AND day < %s", (first, today))
+        llm = conn.execute(LLM_ROLLUP, (since, until)).rowcount
+        conn.execute("DELETE FROM readings_daily WHERE day >= %s AND day < %s", (first, today))
+        readings = conn.execute(READINGS_ROLLUP, (since, until)).rowcount
+    counts = {"llm_daily": llm, "readings_daily": readings}
+    log.info("rollup: %s", counts)
+    return counts
 
 
 def delete_expired(db: Database, now: datetime) -> dict[str, int]:
@@ -95,7 +125,8 @@ async def migrate_until_done(db: Database, migrations_dir, retry_s: float = MIGR
 async def cleanup_loop(db: Database, interval_s: float, clock) -> None:
     while True:
         now = clock()
-        for step in (delete_expired, free_stale_followups):  # separate tries: one failing step skips nothing else
+        # separate tries: one failing step skips nothing else; the rollup first, while llm_calls still has the days
+        for step in (rollup_daily, delete_expired, free_stale_followups):
             try:
                 await asyncio.to_thread(step, db, now)
             except Exception:  # a failed cleanup must not stop the loop or the API

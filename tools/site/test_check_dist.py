@@ -93,8 +93,8 @@ def site(tmp_path, reading_island='import{x}from"./api.d4.js";'):
 
 def test_every_page_of_stage_6_is_expected():
     pages = expected_pages()
-    assert len(pages) == 191  # stage 8.3: + /spreads, /spreads/celtic-cross, /es/tiradas, /es/tiradas/cruz-celta
-    assert {"/diary", "/es/diario", "/account", "/es/cuenta", "/cards", "/yes-no/cards", "/es/tiradas/3-cartas",
+    assert len(pages) == 192  # stage 8.3: + /spreads, /spreads/celtic-cross, /es/tiradas, /es/tiradas/cruz-celta; 8.4: + /admin
+    assert {"/diary", "/es/diario", "/account", "/es/cuenta", "/admin", "/cards", "/yes-no/cards", "/es/tiradas/3-cartas",
             "/about", "/how-readings-work", "/es/privacidad"} <= set(pages)
 
 
@@ -417,7 +417,7 @@ def test_main_reports_every_problem_and_passes_a_good_build(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "missing: site/dist/diary.html" in out and "missing: site/dist/sitemap.xml" in out
     assert check_dist.main(site(tmp_path)) == 0
-    assert capsys.readouterr().out == "OK: 191 pages\n"
+    assert capsys.readouterr().out == "OK: 192 pages\n"
 
 def test_a_build_without_the_service_worker_fails(tmp_path, capsys):
     """Stage 8.1: /sw.js is a file of the build (src/pages/sw.js.ts); without it the morning reminder cannot work."""
@@ -425,3 +425,14 @@ def test_a_build_without_the_service_worker_fails(tmp_path, capsys):
     (dist / "sw.js").unlink()
     assert check_dist.main(dist) == 1
     assert "missing: " in capsys.readouterr().out
+
+
+def test_the_admin_page_must_say_noindex_and_stay_out_of_the_sitemap(tmp_path):
+    """Stage 8.4 §3, §8: /admin is a private page — the exact noindex meta, never in sitemap.xml."""
+    dist = site(tmp_path)
+    assert "/admin" in noindex_pages() and "/admin" not in indexable_pages()
+    write(dist, "admin.html", "<title>Page not found</title>")
+    assert robots_problems(dist) == ["no noindex meta: site/dist/admin.html"]
+    write(dist, "admin.html", NOINDEX)
+    write(dist, "sitemap.xml", sitemap(indexable_pages() + ["/admin"]))
+    assert sitemap_problems(dist) == ["sitemap.xml lists https://arcanadiary.com/admin, not an indexable page"]

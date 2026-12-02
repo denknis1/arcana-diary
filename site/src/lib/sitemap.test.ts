@@ -11,7 +11,8 @@ describe('sitemap (spec stage 6 §3)', () => {
     expect(paths).toContain('/es/tiradas/3-cartas');
     for (const p of ['/about', '/contact', '/privacy', '/terms', '/es/sobre-nosotros', '/es/contacto',
       '/es/privacidad', '/es/terminos']) expect(paths).toContain(p);
-    for (const p of ['/diary', '/es/diario', '/account', '/es/cuenta', '/404', '/es/404']) {
+    // stage 8.4: /admin is no page of lib/routes.ts, so it never reaches the sitemap
+    for (const p of ['/diary', '/es/diario', '/account', '/es/cuenta', '/404', '/es/404', '/admin']) {
       expect(paths).not.toContain(p);
     }
   });

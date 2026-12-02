@@ -5,16 +5,18 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.datastructures import MutableHeaders
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import AuthError, AuthUnavailable
 from app.config import Settings, load_settings
 from app.context import build_context
 from app.db import DatabaseUnavailable
 from app.housekeeping import run_background
-from app.routes import account, auth_config, claim, daily, diary, events, followups, insights, plus, push, readings
+from app.routes import account, admin, auth_config, claim, daily, diary, events, followups, insights, plus, push, readings
 from app.routes import limits as limits_routes
 from app.routes.common import check_token
 
@@ -85,6 +87,15 @@ async def invalid_request(request: Request, exc: RequestValidationError) -> JSON
     return JSONResponse(status_code=422, content={"reason": "invalid", "fields": fields})
 
 
+async def method_not_allowed(request: Request, exc: StarletteHTTPException):
+    """Stage 8.4 §3: under /api/admin a method nobody handles answers as an unknown address (404, no Allow header),
+    so no method shows that the address exists. Every other route keeps FastAPI's own 405."""
+    path = request.url.path
+    if path == "/api/admin" or path.startswith("/api/admin/"):
+        return admin.hidden()
+    return await http_exception_handler(request, exc)
+
+
 def create_app(settings: Settings | None = None, *, reader=None, guard_provider=None, turnstile=None,
                clock=None, jwks=None) -> FastAPI:
     app = FastAPI(title="Arcana Diary API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -94,6 +105,7 @@ def create_app(settings: Settings | None = None, *, reader=None, guard_provider=
     app.add_exception_handler(AuthError, auth_failed)
     app.add_exception_handler(AuthUnavailable, auth_unavailable)
     app.add_exception_handler(RequestValidationError, invalid_request)
+    app.add_exception_handler(405, method_not_allowed)
     app.add_middleware(ApiHeaders)
     app.include_router(readings.router, dependencies=API_AUTH)
     app.include_router(followups.router, dependencies=API_AUTH)
@@ -107,6 +119,8 @@ def create_app(settings: Settings | None = None, *, reader=None, guard_provider=
     app.include_router(auth_config.router, dependencies=API_AUTH)
     app.include_router(push.router, dependencies=API_AUTH)
     app.include_router(insights.router, dependencies=API_AUTH)
+    # stage 8.4 §3: without check_token — a bad token must look like an unknown address (404), not 401
+    app.include_router(admin.router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

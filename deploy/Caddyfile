@@ -11,8 +11,9 @@
 	import /etc/caddy/parts/auth-{$LAUNCHED}.caddy
 	# stage 4.4b: the diary and the account are never indexed, also after the launch (the pages carry the meta too);
 	# their address (?claim=<token>) never leaves the site in a Referer (Fable plan review M8); no-store, so Back
-	# after sign-out or account deletion does not bring the e-mail back from the browser cache
-	@private path /diary /es/diario /account /es/cuenta
+	# after sign-out or account deletion does not bring the e-mail back from the browser cache. Stage 8.4: the owner's
+	# /admin too (the page carries the meta as well; robots.txt does not name it, so it does not give it away)
+	@private path /diary /es/diario /account /es/cuenta /admin
 	header @private X-Robots-Tag "noindex, nofollow"
 	header @private Referrer-Policy "same-origin"
 	header @private Cache-Control "no-store"

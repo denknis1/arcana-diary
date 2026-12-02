@@ -1,0 +1,29 @@
+---
+// The owner's admin page (stage 8.4, spec 2026-12-01 §3, §6): a shell without data, noindex, without the site's
+// menu and footer, linked from nowhere, EN address only. AdminIsland asks the closed API methods with the sign-in
+// token; to anyone else the API answers 404 and the island shows the site's ordinary 404 text — so the static shell
+// carries the EN 404 title and nothing that names the page. Caddy adds X-Robots-Tag noindex and no-store (@private);
+// sitemap.xml never lists it (it is not in lib/routes.ts) and robots.txt does not name it.
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/admin.css';
+import AdminIsland from '../islands/AdminIsland';
+import { t } from '../i18n';
+
+const d = t('en');
+---
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{d.notFoundTitle}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main id="main" class="container admin-page">
+      <AdminIsland client:load />
+    </main>
+  </body>
+</html>
