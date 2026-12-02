@@ -9,7 +9,7 @@ from helpers import OTHER_KEY, FakeJwks, bearer, guest_headers
 
 OWNER = uuid.UUID("8b2d0000-0000-4000-8000-0000000000aa")
 STRANGER = uuid.UUID("8b2d0000-0000-4000-8000-0000000000bb")
-ADMIN_GETS = ["/api/admin/costs"]
+ADMIN_GETS = ["/api/admin/costs", "/api/admin/summary"]
 BAD_PUT = {"items": "nope"}
 
 
@@ -58,9 +58,12 @@ def test_nothing_is_validated_before_the_check(db):
     put = api.client.put("/api/admin/costs", json=BAD_PUT, headers=bearer(STRANGER))
     assert (put.status_code, put.json()) == (404, unknown(api))
     assert api.client.put("/api/admin/costs", json=BAD_PUT, headers=bearer(OWNER)).status_code == 422
+    get = api.client.get("/api/admin/summary", params={"period": "year"}, headers=bearer(STRANGER))
+    assert (get.status_code, get.json()) == (404, unknown(api))
 
 
 @pytest.mark.parametrize("method, path", [("DELETE", "/api/admin/costs"), ("POST", "/api/admin/costs"),
+                                          ("POST", "/api/admin/summary"),
                                           ("GET", "/api/admin"), ("GET", "/api/admin/"), ("GET", "/api/admin/users")])
 def test_other_methods_and_addresses_look_unknown_even_to_the_owner(db, method, path):
     api = admin_api(db)

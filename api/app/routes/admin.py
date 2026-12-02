@@ -6,17 +6,21 @@ empty) — gets exactly what an unknown /api/ address gets: 404 {"detail": "Not 
 either. That is why this router is registered without check_token (app/main.py): check_token answers 401 for a bad
 token. The answers carry Cache-Control: no-store like every /api/* answer (main.ApiHeaders).
 
+- GET /api/admin/summary?period=today|7d|30d|month|prev_month&lang=all|en|es — every block of the page (§2) in one
+  answer (admin/queries.py); another value is 422 with its field, after the check.
 - GET /api/admin/costs — the fixed costs and the monthly AI budget (admin/costs.py).
 - PUT /api/admin/costs — the same body replaces everything in one transaction; a broken rule is 422 with its fields.
 """
 import json
 import logging
+from datetime import timezone
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app import auth
-from app.admin import costs
+from app.admin import costs, queries
+from app.admin.periods import DEFAULT_LANG, DEFAULT_PERIOD, LANGS, PERIODS, spans
 from app.auth import AuthError, AuthUnavailable, User
 from app.context import get_ctx
 from app.routes.common import respond
@@ -40,6 +44,40 @@ def admin_user(ctx, request: Request) -> User | None:
     except (AuthError, AuthUnavailable):
         return None
     return user if user is not None and user.id in ctx.settings.admin_user_ids else None
+
+
+@router.get("/summary")
+def get_summary(request: Request):
+    ctx = get_ctx(request)
+    if admin_user(ctx, request) is None:
+        return hidden()
+    period = request.query_params.get("period", DEFAULT_PERIOD)
+    lang = request.query_params.get("lang", DEFAULT_LANG)
+    bad = [name for name, value, allowed in (("period", period, PERIODS), ("lang", lang, LANGS)) if value not in allowed]
+    if bad:
+        return respond(422, {"reason": "invalid", "fields": bad})
+    clock_now = ctx.clock()
+    today = clock_now.astimezone(timezone.utc).date()
+    now, prev = spans(period, today)
+    with ctx.db.connect() as conn:
+        items, budget = costs.load_costs(conn)
+        money = queries.money(conn, now, prev, today, clock_now, ctx.settings.daily_budget_usd, items, budget)
+        tally_now, tally_prev = queries.event_tally(conn, now, lang), queries.event_tally(conn, prev, lang)
+        all_now, all_prev = queries.event_tally(conn, now, "all"), queries.event_tally(conn, prev, "all")
+        act_now, act_prev = queries.activity(conn, now), queries.activity(conn, prev)
+        body = {
+            "period": {"key": period, "lang": lang, "today": today.isoformat(), "now": now.as_json(),
+                       "prev": prev.as_json()},
+            "cloudflare_url": ctx.settings.admin_cloudflare_url or None,
+            "tiles": queries.tiles(conn, now, prev, act_now, act_prev, tally_now, tally_prev, all_now, all_prev, money),
+            "money": money,
+            "funnel": queries.funnel(tally_now, tally_prev),
+            "retention": queries.retention(conn, now, prev, today, act_now, act_prev, tally_now, tally_prev, all_now,
+                                           all_prev),
+            "plus": queries.plus(conn, now, prev, lang, tally_now, tally_prev),
+            "quality": queries.quality(conn, now, prev, lang),
+        }
+    return respond(200, body)
 
 
 @router.get("/costs")
