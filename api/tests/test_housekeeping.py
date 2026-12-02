@@ -338,3 +338,89 @@ def test_guest_reminders_go_90_days_after_the_last_visit_an_accounts_stay(db):
         push_row(conn, user_id=uuid.uuid4(), active_at=T0 - timedelta(days=400))
     assert delete_expired(db, T0)["push_subscriptions"] == 1
     assert count(db, "push_subscriptions") == 2
+
+
+# --- stage 8.4: the daily totals of the admin page (spec 2026-12-01 §5.2) ---
+from datetime import date, datetime, timezone  # noqa: E402
+
+from app.housekeeping import ROLLUP_DAYS, rollup_daily  # noqa: E402
+
+NOW = datetime(2026, 11, 20, 3, 0, tzinfo=timezone.utc)  # early on 20.11: 17, 18, 19.11 are the finished days
+
+
+def llm(day: date, hour: int = 12, purpose="reader", model="m", cost=0.01) -> dict:
+    return {**call(datetime(day.year, day.month, day.day, hour, tzinfo=timezone.utc), cost), "purpose": purpose,
+            "model": model, "tokens_in": 10, "tokens_out": 5}
+
+
+def daily_llm(db) -> list[tuple]:
+    with db.connect() as conn:
+        return [(r["day"], r["purpose"], r["model"], r["calls"], r["tokens_in"], r["tokens_out"], float(r["cost_usd"]))
+                for r in conn.execute("SELECT * FROM llm_daily ORDER BY day, purpose, model")]
+
+
+def direct_llm(db) -> list[tuple]:
+    """The same totals counted straight from llm_calls (finished days only)."""
+    with db.connect() as conn:
+        return [(r["day"], r["purpose"], r["model"], r["calls"], r["t_in"], r["t_out"], float(r["usd"]))
+                for r in conn.execute("SELECT (created_at AT TIME ZONE 'UTC')::date AS day, purpose, model,"
+                                      " count(*) AS calls, sum(tokens_in) AS t_in, sum(tokens_out) AS t_out,"
+                                      " coalesce(sum(cost_usd), 0) AS usd FROM llm_calls WHERE created_at < %s"
+                                      " GROUP BY 1, 2, 3 ORDER BY 1, 2, 3", (datetime(2026, 11, 20, tzinfo=timezone.utc),))]
+
+
+def test_rollup_totals_the_last_three_finished_days_and_matches_a_direct_count(db):
+    assert ROLLUP_DAYS == 3
+    with db.connect() as conn:
+        for day in (date(2026, 11, 17), date(2026, 11, 19)):
+            repo.log_llm_call(conn, llm(day, 0))
+            repo.log_llm_call(conn, llm(day, 23, cost=0.02))
+            repo.log_llm_call(conn, llm(day, 9, purpose="guard", model="g", cost=None))
+        repo.log_llm_call(conn, llm(date(2026, 11, 20), 1))   # today: never in the totals
+        repo.log_llm_call(conn, llm(date(2026, 11, 16)))      # older than 3 finished days: left to an earlier run
+    assert rollup_daily(db, NOW) == {"llm_daily": 4, "readings_daily": 0}
+    assert daily_llm(db) == [row for row in direct_llm(db) if row[0] >= date(2026, 11, 17)]
+    assert daily_llm(db)[:2] == [(date(2026, 11, 17), "guard", "g", 1, 10, 5, 0.0),
+                                 (date(2026, 11, 17), "reader", "m", 2, 20, 10, 0.03)]
+
+
+def test_rollup_twice_changes_nothing_and_a_missed_day_is_caught_up(db):
+    with db.connect() as conn:
+        repo.log_llm_call(conn, llm(date(2026, 11, 18)))
+    rollup_daily(db, NOW)
+    rollup_daily(db, NOW)
+    assert daily_llm(db) == [(date(2026, 11, 18), "reader", "m", 1, 10, 5, 0.01)]
+    with db.connect() as conn:  # a call of 19.11 logged late, and runs missed until the 22nd: the 19th is caught up
+        repo.log_llm_call(conn, llm(date(2026, 11, 19)))
+    rollup_daily(db, NOW + timedelta(days=2))
+    assert daily_llm(db) == [(date(2026, 11, 18), "reader", "m", 1, 10, 5, 0.01),
+                             (date(2026, 11, 19), "reader", "m", 1, 10, 5, 0.01)]
+
+
+def test_rollup_counts_readings_by_language_kind_and_what_was_shown(db):
+    day = datetime(2026, 11, 19, 10, tzinfo=timezone.utc)
+    shown = [("en", "three", "model"), ("en", "three", "model"), ("es", "one", "fallback"), ("en", "yes_no", None)]
+    with db.connect() as conn:
+        for lang, kind, answer in shown:
+            reading = make_reading(now=day, lang=lang, kind=kind)
+            repo.insert_reading(conn, reading)
+            conn.execute("UPDATE readings SET answer_shown = %s WHERE id = %s", (answer, reading["id"]))
+    rollup_daily(db, NOW)
+    with db.connect() as conn:
+        rows = [(r["lang"], r["kind"], r["answer_shown"], r["n"])
+                for r in conn.execute("SELECT * FROM readings_daily ORDER BY lang, kind")]
+    assert rows == [("en", "three", "model", 2), ("en", "yes_no", "none", 1), ("es", "one", "fallback", 1)]
+
+
+def test_the_rollup_runs_before_the_cleanup_deletes_old_calls(db, monkeypatch):
+    order = []
+    for name in ("rollup_daily", "delete_expired", "free_stale_followups"):
+        monkeypatch.setattr(housekeeping, name, lambda database, now, name=name: order.append(name))
+
+    async def scenario():
+        task = asyncio.create_task(cleanup_loop(db, 10, lambda: T0))
+        await asyncio.sleep(0.2)
+        task.cancel()
+
+    asyncio.run(scenario())
+    assert order == ["rollup_daily", "delete_expired", "free_stale_followups"]
